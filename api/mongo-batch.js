@@ -699,11 +699,22 @@ async function getDrillRows(db, entity, metric, month, lobsParam) {
           _srrDischargeCountry = cls.direction === "EXPORT" ? (_srrDetailByNo.seaExport[_snoTg] || "") : "";
           _srrLoadingCountry   = cls.direction === "IMPORT" ? (_srrDetailByNo.seaImport[_snoTg] || "") : "";
         } else if (cls.kind === "ISOTANK") {
-          const _raw = cls.direction === "EXPORT"
-            ? (String(job["Consignee Country"] || job["Destination Country"] || "").trim())
-            : (String(job["Shipper Country"]   || job["Origin Port Country"] || "").trim());
-          const _tlBase2 = countryNameToTradelane(_raw) || _raw;
-          _tg = _tlBase2 ? (cls.direction === "EXPORT" ? "IN – " + _tlBase2 : _tlBase2 + " – IN") : "Others";
+          // Same as Sea (30-Nov-2026): ISO shipments are listed in the SRR Sea tabs, so the
+          // country is SRR Discharge Country (Export) / Loading Country (Import). Not in SRR ->
+          // the port country on the job (Destination / Origin Port Country), never Shipper /
+          // Consignee Country (that is where the party sits, not where the cargo moves).
+          const _snoIso = String(job["Shipment No"] || "").trim();
+          const _isoExp = cls.direction === "EXPORT";
+          const _isoSrrCountry = _isoExp ? (_srrDetailByNo.seaExport[_snoIso] || "") : (_srrDetailByNo.seaImport[_snoIso] || "");
+          if (_isoSrrCountry) {
+            _tg = _isoExp ? _srrTgByNo.seaExport[_snoIso] : _srrTgByNo.seaImport[_snoIso];
+            _srrDischargeCountry = _isoExp ? _isoSrrCountry : "";
+            _srrLoadingCountry   = _isoExp ? "" : _isoSrrCountry;
+          } else {
+            const _raw = String(job[_isoExp ? "Destination Country" : "Origin Port Country"] || "").trim();
+            const _tlBase2 = countryNameToTradelane(_raw) || _raw;
+            _tg = _tlBase2 ? (_isoExp ? "IN – " + _tlBase2 : _tlBase2 + " – IN") : "Others";
+          }
         }
 
         allRows.push({
@@ -2200,9 +2211,11 @@ async function computeTradelaneAggregate(db) {
         // Import: foreign country = Shipper Country (origin)
         // Export: Consignee Country or Destination Country (foreign destination)
         // Import: Shipper Country or Origin Port Country (foreign origin)
+        // Port country first (same idea as Sea's SRR Loading/Discharge Country) - Shipper /
+        // Consignee Country is where the party sits, not where the cargo moves (30-Nov-2026)
         const rawCountry = cfg.dir === "Export"
-          ? (String(job["Consignee Country"] || job["Destination Country"] || "").trim())
-          : (String(job["Shipper Country"]   || job["Origin Port Country"] || "").trim());
+          ? (String(job["Destination Country"] || job["Consignee Country"] || "").trim())
+          : (String(job["Origin Port Country"] || job["Shipper Country"]   || "").trim());
 
         tradelane = "Others"; country = "Others";
       }
