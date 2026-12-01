@@ -6556,7 +6556,7 @@ function _incentivePageInner(foldQ, pre){
   }
 
   var zones = B.zones;
-  window._incZoneNames = zones.map(function(z){ return z.name; });
+  window._incZoneNames = zones.map(function(z){ return z.name; }).filter(function(n){ return n !== 'Cross Sales'; });
   var body = '';   // no Grand Total block; zones (or reps) only
   var zEnts = [];
   if (zones.length) {
@@ -6565,6 +6565,9 @@ function _incentivePageInner(foldQ, pre){
       var zEnt = withAgg({ name:z.name, initials:z.initials, avatarBg:z.avatarBg, isZone:true, gp:z.gp, tgt:z.tgt, drillCells:z.drillCells,
                       repCount:zReps.length, members:zReps }, byZone[z.name]);
       zEnts.push(zEnt);
+      // The Cross Sales block (its zone row and its reps) isn't shown in the table (user, 1-Dec-2026); the Summary and
+      // the payout runs are unchanged
+      if (z.name === 'Cross Sales') return;
       body += block(zEnt);
       if (state.incZoneOpen && state.incZoneOpen[z.name]) body += zReps.map(block).join('');
     });
@@ -6573,7 +6576,7 @@ function _incentivePageInner(foldQ, pre){
   }
   // The Summary tab reads these results; it never works the numbers out again
   window._incModel = { reps:reps, zones:zEnts, calc:calc, heads:heads };
-  var allOpen = zones.length > 0 && zones.every(function(z){ return state.incZoneOpen && state.incZoneOpen[z.name]; });
+  var allOpen = zones.length > 0 && zones.every(function(z){ return z.name === 'Cross Sales' || (state.incZoneOpen && state.incZoneOpen[z.name]); });
   // How the incentive rate is decided: one small table, read across (GP% band) and down (who)
   var rateCard = (function(){
     var R = INC_RATES, td = 'padding:7px 18px;font-size:12px;border-top:1px solid #EEF1F6;text-align:center;';
@@ -6619,7 +6622,7 @@ function _incentivePageInner(foldQ, pre){
               : cur === 'cross' ? 'Cross: every LOB except Sea Export / Sea Import' : 'Core: Sea Export + Sea Import')+'</span>';
         })()
         +(zones.length ? '<button onclick="incToggleAllZones('+(allOpen ? 'false' : 'true')+')" class="btnq" style="display:flex;align-items:center;gap:5px;background:#F4F7FC;border:1.5px solid #D8E1F0;border-radius:999px;padding:5px 12px;font-size:11px;font-weight:700;color:#1E3A66;cursor:pointer;">'+(allOpen ? 'Collapse All' : 'Expand All')+'</button>' : '')
-        +'<span style="font-size:11px;color:#6B82A0;font-weight:600;">'+zones.length+' zones · '+reps.length+' sales reps</span>'
+        +'<span style="font-size:11px;color:#6B82A0;font-weight:600;">'+zones.filter(function(z){ return z.name !== 'Cross Sales'; }).length+' zones · '+reps.filter(function(r){ return !zones.length || (r.zone || 'Cross Sales') !== 'Cross Sales'; }).length+' sales reps</span>'
         // ⓘ at the end of the row: opens the incentive rate table
         +'<span style="flex:1;"></span>'
         +'<span style="position:relative;display:inline-flex;">'
