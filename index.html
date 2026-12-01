@@ -6078,7 +6078,8 @@ function _incMergeQuarters(ms, qs){
     var Q = qs[qi], L = incLock[Q.key], F = _incFrozenFor(Q.key);
     m.heads.forEach(function(h){
       if (m.blank) { heads.push({ top:h.top, sub:h.sub, note:'Not paid yet' }); return; }
-      heads.push({ top:h.top, sub:h.sub, note:'Paid ' + Q.payLabel + (F && F.incOutMeta && F.incOutMeta.asOn ? ' · O/S ' + F.incOutMeta.asOn : L && !L.frozen ? ' · not frozen' : '') });
+      // Under the quarter: when it locked (the date its data was frozen), or when it locks
+      heads.push({ top:h.top, sub:h.sub, note:L && L.frozen ? 'Locked: ' + _incDay(L.frozen.frozenAt) : L && L.lockAt ? 'Locks: ' + _incDay(L.lockAt) : '' });
     });
   });
   var blankCols = []; ms.forEach(function(m){ for (var i = 0; i < m.nCols; i++) blankCols.push(!!m.blank); });
@@ -6373,18 +6374,19 @@ function _incentivePageInner(foldQ, pre){
         isZone:!!ent.isZone, ach:P.ach, noTgt:!!noT });
       return rows;
     }
-    rows.push({ label:'Final GP after Deductions', type:'cur', color:'#0B7A4B', bold:true, primary:true, shade:true, vals:P.amt, total:P.amtT, toggle:'A:' + gk, open:aOpen });
+    // Sales reps (surplus rule): the bar is one of the deductions, so Final GP after Deductions is already after it
+    // (= the surplus the rate is paid on). Bar label: the % that applies, 75% when not eligible, both only if the
+    // quarters differ.
+    var bp = P.surplus ? (P.barPct || []).concat([P.barPctT]).filter(function(v){ return v != null; }) : [];
+    var bpL = !bp.length ? '75%' : bp.every(function(v){ return v === bp[0]; }) ? bp[0] + '%' : '75% / 100%';
+    rows.push({ label:'Final GP after Deductions', type:'cur', color:'#0B7A4B', bold:true, primary:true, shade:true, vals:P.surplus ? P.sur : P.amt, total:P.surplus ? P.surT : P.amtT, toggle:'A:' + gk, open:aOpen });
     if (aOpen) rows = rows.concat(INC_RM.map(function(r){
       return { label:r.label, sub:true, ded:true, type:'cur', color:'#475569', vals:P.rm[r.k], total:P.rmT[r.k], drill:ent.drillCells, rm:r.k, part:part, note:ships(P.ships[r.k]) };
     }), P.noFee ? [] : [
       { label:'Management Fees (15%)', sub:true, ded:true, type:'cur', color:'#475569', vals:P.fee, total:P.feeT }
-    ]);
-    // Bar label: the % that applies (75 or 100); both only if the columns differ, "75% / 100%" if not eligible
-    var bp = P.surplus ? (P.barPct || []).concat([P.barPctT]).filter(function(v){ return v != null; }) : [];
-    var bpL = bp.length && bp.every(function(v){ return v === bp[0]; }) ? bp[0] + '%' : '75% / 100%';
-    if (P.surplus) rows.push(
-      { label:'Bar ('+bpL+' of Target GP)', sub:true, ded:true, type:'cur', color:'#475569', vals:P.bar, total:P.barT },
-      { label:'Surplus (Final GP − Bar)', type:'cur', bold:true, shade:true, color:'#0B5E7A', vals:P.sur, total:P.surT });
+    ], P.surplus ? [
+      { label:'Bar ('+bpL+' of Target GP)', sub:true, ded:true, type:'cur', color:'#475569', vals:P.bar, total:P.barT }
+    ] : []);
     rows.push({ label:'Total Incentive', type:'inc', bold:true, primary:true, shade:true, color:'#6B3FA0', vals:P.inc, total:P.incT, rates:P.rate, rateT:P.rateT,
       // Each amount says why: this person's GP% and the rate it gives (rate table above the table)
       isZone:!!ent.isZone, ach:P.ach, noTgt:!!noT });
