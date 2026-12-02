@@ -515,6 +515,14 @@ const SALES_CACHE_TTL_MS = 120 * 60 * 1000; // 2 hours — data pushed from shee
 // 30 minutes and is shared across all requests to the same container, and
 // since the ping endpoint pre-warms salesCache proactively, drill queries
 // after the first sales load are served in <50ms.
+// Last sheet push (jobs OR mapping) as epoch ms. Each Vercel server keeps its own in-memory cache, so a push that
+// reached a different server must still make this server drop an older copy (02-Dec-2026).
+async function _lastPushMs(db) {
+  try {
+    const m = await db.collection("_meta").findOne({ _id: "lastDataPush" }, { projection: { updatedAt: 1 } });
+    return m && m.updatedAt ? new Date(m.updatedAt).getTime() : 0;
+  } catch (e) { return 0; }
+}
 let drillRowsCache = null; // { rows: [...], mappingData: {...}, cachedAt }
 let drillRowsCacheTime = 0;
 
@@ -555,7 +563,8 @@ async function getDrillRows(db, entity, metric, month, lobsParam) {
   // already populated. No MongoDB queries needed — just filter in memory.
   const now = Date.now();
   const cacheStale = (now - drillRowsCacheTime) > SALES_CACHE_TTL_MS
-    || drillRowsCache?.deployTs !== DEPLOY_TS;
+    || drillRowsCache?.deployTs !== DEPLOY_TS
+    || (drillRowsCache && (await _lastPushMs(db)) > drillRowsCacheTime);   // a newer jobs/mapping push
 
   if (!drillRowsCache || cacheStale) {
     // Build drill rows cache from scratch (same DB pass as aggregate)
@@ -3205,6 +3214,12 @@ module.exports = async function handler(req, res) {
         drillRowsCacheTime = 0;
       }
 
+      // A jobs/mapping push newer than this server's copy (possibly received by another server) -> rebuild
+      if (salesCache && !forceRefresh && (await _lastPushMs(db)) > salesCacheTime) {
+        salesCache = null; salesCacheTime = 0;
+        drillRowsCache = null; drillRowsCacheTime = 0;
+      }
+
       // Serve from cache unless force refresh
       if (salesCache && !forceRefresh) {
         const isStale = (Date.now() - salesCacheTime) > SALES_CACHE_TTL_MS;
@@ -3534,6 +3549,12 @@ module.exports = async function handler(req, res) {
       if (!collectionName || !records) return res.status(400).json({ error: "collectionName and records required" });
       const result = await batchInsertMapping(db, collectionName, records, fy);
       if (result.error) return res.status(400).json({ error: result.error });
+      // A mapping push changes reps / zones / targets just like a jobs push: drop the caches and stamp the push time
+      // so every server and every open browser reloads (new reps such as Chandrashekar showed only after a manual
+      // dashboard Refresh before, 02-Dec-2026)
+      salesCache = null; salesCacheTime = 0;
+      drillRowsCache = null; drillRowsCacheTime = 0;
+      await db.collection("_meta").updateOne({ _id: "lastDataPush" }, { $set: { updatedAt: new Date() } }, { upsert: true });
       return res.status(200).json({ success: true, action: "mapping", collection: collectionName, inserted: result.inserted });
     }
 
