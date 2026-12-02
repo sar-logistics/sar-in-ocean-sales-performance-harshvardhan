@@ -3427,10 +3427,22 @@ module.exports = async function handler(req, res) {
       // sheet would otherwise silently create an unwanted account with no
       // chance to review it first.
       const { candidates } = req.body || {};
-      if (!Array.isArray(candidates) || candidates.length === 0) {
+      if (!Array.isArray(candidates)) {
         return res.status(400).json({ error: "candidates array required" });
       }
-      const results = { created: [], skipped: [], errors: [] };
+      const results = { created: [], skipped: [], errors: [], reportsToFilled: [] };
+      // Reports To = the zone's Zonal Manager (02-Dec-2026): the mapping sheet has no Reports To column, but every
+      // zone has one active Zonal Manager login with that zone. Zones with none or more than one stay blank.
+      const _zmByZone = {};
+      (await db.collection("ocean_users").find({ isActive: { $ne: false } }, { projection: { email: 1, role: 1, zone: 1 } }).toArray())
+        .filter((u) => String(u.role || "").toLowerCase().trim() === "zonal manager" && u.email)
+        .forEach((u) => String(u.zone || "").split(",").map((z) => z.trim()).filter(Boolean).forEach((z) => {
+          (_zmByZone[z] = _zmByZone[z] || []).push(String(u.email).toLowerCase().trim());
+        }));
+      const _zoneManager = (zone, selfEmail) => {
+        const list = (_zmByZone[String(zone || "").trim()] || []).filter((e) => e !== selfEmail);
+        return list.length === 1 ? list[0] : "";
+      };
       for (const c of candidates) {
         const email = String(c.email || "").toLowerCase().trim();
         const name  = String(c.name  || "").trim();
@@ -3443,16 +3455,30 @@ module.exports = async function handler(req, res) {
             role: "Sales Rep",
             zone: String(c.zone || "").trim(),
             region: "",
-            reportsTo: "",
+            reportsTo: _zoneManager(c.zone, email),
             isActive: true,
             loginCount: 0,
             createdAt: new Date(),
           });
-          results.created.push({ name, email, zone: c.zone || "" });
+          results.created.push({ name, email, zone: c.zone || "", reportsTo: _zoneManager(c.zone, email) });
         } catch (err) {
           results.errors.push({ name, email, reason: err.message });
         }
       }
+      // Existing Sales Reps with a BLANK Reports To get their zone's Zonal Manager; anything already set is kept
+      try {
+        const _blank = await db.collection("ocean_users").find(
+          { isActive: { $ne: false }, $or: [{ reportsTo: "" }, { reportsTo: null }, { reportsTo: { $exists: false } }] },
+          { projection: { email: 1, name: 1, role: 1, zone: 1 } }).toArray();
+        for (const u of _blank) {
+          if (String(u.role || "").toLowerCase().trim() !== "sales rep") continue;
+          const em = String(u.email || "").toLowerCase().trim();
+          const zm = _zoneManager(u.zone, em);
+          if (!zm) continue;
+          await db.collection("ocean_users").updateOne({ email: u.email, $or: [{ reportsTo: "" }, { reportsTo: null }, { reportsTo: { $exists: false } }] }, { $set: { reportsTo: zm } });
+          results.reportsToFilled.push({ name: u.name, email: em, reportsTo: zm });
+        }
+      } catch (err) { results.errors.push({ name: "", email: "", reason: "Reports To fill: " + err.message }); }
       const updatedOrg = await getOrgChart(db);
       return res.status(200).json({ success: true, results, org: updatedOrg });
     }

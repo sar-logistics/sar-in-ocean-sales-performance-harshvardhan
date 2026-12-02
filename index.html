@@ -10835,11 +10835,7 @@ document.addEventListener('click', function(ev){
       seenCandidateEmails[em] = true;
       candidates.push({ name: r.name, email: em, zone: r.zone || '' });
     });
-    if (candidates.length === 0) {
-      state.syncUsersMessage = 'Everyone in the mapping sheet with an email already has an account — nothing to add.';
-      render();
-      return;
-    }
+    // No new accounts still calls the server: it also fills blank Reports To with the zone's Zonal Manager
     el.disabled = true;
     var _origText = el.textContent;
     el.textContent = 'Syncing...';
@@ -10858,7 +10854,9 @@ document.addEventListener('click', function(ev){
       }
       if (data.org) orgData = data.org;
       var r = data.results || { created: [], skipped: [], errors: [] };
-      state.syncUsersMessage = 'Added ' + r.created.length + ' new user' + (r.created.length===1?'':'s')
+      var _rtf = (r.reportsToFilled || []).length;
+      state.syncUsersMessage = (r.created.length ? 'Added ' + r.created.length + ' new user' + (r.created.length===1?'':'s') : 'No new users to add')
+        + (_rtf ? ', set Reports To (zone manager) for ' + _rtf : '')
         + (r.skipped.length ? ', skipped ' + r.skipped.length + ' (already existed)' : '')
         + (r.errors.length ? ', ' + r.errors.length + ' failed' : '') + '.';
       render();
