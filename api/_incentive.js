@@ -266,9 +266,11 @@ async function incentiveRunSave(db, body) {
   const repInfo = {};
   for (const r of reps) {
     const x = repInfo[r.rep] = { rep: r.rep, zone: r.zone || "", noTarget: !!r.noTarget };
+    // Cross Sales - Air / - Tank with eligOn "core": eligible on the Core GP% (Core GP ÷ Target GP), not their own GP
+    const coreTgt = r2(r.core && r.core.tgt), corePct = coreTgt > 0 ? Math.round((r2(r.core && r.core.gp) / coreTgt) * 100) : null;
     for (const p of PARTS) {
       const gp = r2(r[p] && r[p].gp), tgt = r2(r[p] && r[p].tgt);
-      const pct = tgt > 0 ? Math.round((gp / tgt) * 100) : null;
+      const pct = UP && UP[p] && UP[p].eligOn === "core" ? corePct : tgt > 0 ? Math.round((gp / tgt) * 100) : null;
       x[p] = { gp, tgt, pct, elig: !x.noTarget && pct !== null && pct >= minFor(p) && !(UP && p === "other"),
         paid: 0, released: 0, held: 0, removed: 0, removedBelow: 0, removedLate: 0, already: 0, heldFl: 0, heldOs: 0, shipGp: 0, paidQ: 0, shipQ: 0 };
     }

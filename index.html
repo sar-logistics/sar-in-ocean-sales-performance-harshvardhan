@@ -6392,7 +6392,9 @@ function _incentivePageInner(foldQ, pre){
     function unitPart(k){
       var U = INC_UNIT_PARTS[k], Z = e.gp.map(function(){ return 0; }), A = (e.units || {})[k] || {};
       var gp = A.gp || Z, qty = A.q || Z;
-      var ach = gp.map(function(g, i){ return pct(g, e.tgt[i]); }), achT = pct(sum(gp), sum(e.tgt));
+      // Eligible on the Core GP% (Core GP ÷ Target GP, as on the Core view) at least INC_UNIT_MIN_ACHV (user, 2-Dec-2026)
+      var cg = e.coreGp || Z;
+      var ach = cg.map(function(g, i){ return pct(g, e.tgt[i]); }), achT = pct(sum(cg), sum(e.tgt));
       function yn(a){ return e.noTarget || a === null ? null : a >= INC_UNIT_MIN_ACHV; }
       var okC = ach.map(function(a){ return yn(a) === true; }), okT = yn(achT) === true;
       function gate(arr){ return arr.map(function(v, i){ return okC[i] ? v : null; }); }
@@ -6435,9 +6437,12 @@ function _incentivePageInner(foldQ, pre){
       { label:'Target GP', sub:true, type:noT ? 'na' : 'cur', color:'#64748B', vals:tgt, total:T },
       { label:'GP%', sub:true, type:noT ? 'na' : 'pct', vals:P.ach, total:P.achT });
     if (P.unit) {
-      // Cross Sales - Air / - Tank: units (kgs / TEUs) instead of GP. GP Achieved above is that part's GP (for the 50%).
+      // Cross Sales - Air / - Tank: units (kgs / TEUs) instead of GP. Eligibility is the Core GP% (at least 50%),
+      // then that part's GP Achieved.
       var Un = P.unit, dp = 'unit:' + P.unitKey;
-      if (eOpen) { rows[1].label = Un.short + ' GP Achieved'; rows[1].part = dp; rows[3].minA = INC_UNIT_MIN_ACHV; }
+      if (eOpen) rows.splice(1, 3,
+        { label:'Core GP%', sub:true, type:noT ? 'na' : 'pct', vals:P.ach, total:P.achT, minA:INC_UNIT_MIN_ACHV },
+        { label:Un.short + ' GP Achieved', sub:true, type:'cur', color:'#15233B', vals:P.gp, total:sum(P.gp), drill:ent.drillCells, part:dp });
       rows.push({ label:'Final ' + Un.units.charAt(0).toUpperCase() + Un.units.slice(1) + ' after Deductions', type:'qty', unit:Un.unit, color:'#0B7A4B', bold:true, primary:true, shade:true, vals:P.amt, total:P.amtT, toggle:'A:' + gk, open:aOpen });
       if (aOpen) rows = rows.concat([
         { label:Un.qtyLabel, sub:true, type:'qty', unit:Un.unit, color:'#15233B', vals:P.qty, total:P.qtyT, drill:ent.drillCells, part:dp }
@@ -6469,7 +6474,7 @@ function _incentivePageInner(foldQ, pre){
   function fmtVal(v, p, r, a){
     // Total Incentive, not eligible: say why instead of a bare dash
     if (p.type === 'inc' && (v === null || v === undefined) && a != null && !p.noTgt)
-      return { t:'<span style="font-size:10.5px;font-weight:600;color:#A0AEC0;">'+a+'% GP · below '+(p.minA || 75)+'%</span>', c:'#A0AEC0', dash:true };
+      return { t:'<span style="font-size:10.5px;font-weight:600;color:#A0AEC0;">'+a+'% '+(p.unit ? 'Core GP%' : 'GP')+' · below '+(p.minA || 75)+'%</span>', c:'#A0AEC0', dash:true };
     if (p.type === 'na' || v === null || v === undefined) return { t:'–', c:'#CBD3DF', dash:true };
     // Total Incentive: this person's GP% → the rate it gives, then the amount
     if (p.type === 'inc') {
@@ -6634,7 +6639,7 @@ function _incentivePageInner(foldQ, pre){
           return '<div role="radiogroup" aria-label="Core or Cross" style="display:inline-flex;gap:2px;padding:2px;background:#F4F7FC;border:1.5px solid #D8E1F0;border-radius:999px;">'
             + seg('core', 'Core', 'SEA EXPORT and SEA IMPORT')
             + (_incUnitOn() ? seg('cross', INC_UNIT_PARTS.cross.label, 'AIR EXPORT and AIR IMPORT') + seg('tank', INC_UNIT_PARTS.tank.label, 'ISOTANK EXPORT and ISOTANK IMPORT') : seg('cross', 'Cross', 'Every other LOB')) + '</div>'
-            + '<span style="font-size:11px;color:#6B82A0;font-weight:600;">'+(U ? U.label + ': ' + U.lobs + ' · ' + INC_UNIT_MIN_ACHV + '% of GP Target to qualify · ₹' + U.per.toLocaleString('en-IN') + ' per ' + U.unit
+            + '<span style="font-size:11px;color:#6B82A0;font-weight:600;">'+(U ? U.label + ': ' + U.lobs + ' · ' + INC_UNIT_MIN_ACHV + '% Core GP% to qualify · ₹' + U.per.toLocaleString('en-IN') + ' per ' + U.unit
               : cur === 'cross' ? 'Cross: every LOB except Sea Export / Sea Import' : 'Core: Sea Export + Sea Import')+'</span>';
         })()
         +(zones.length ? '<button onclick="incToggleAllZones('+(allOpen ? 'false' : 'true')+')" class="btnq" style="display:flex;align-items:center;gap:5px;background:#F4F7FC;border:1.5px solid #D8E1F0;border-radius:999px;padding:5px 12px;font-size:11px;font-weight:700;color:#1E3A66;cursor:pointer;">'+(allOpen ? 'Collapse All' : 'Expand All')+'</button>' : '')
@@ -7538,7 +7543,7 @@ function incSummaryPage(){
     var RT = Z ? INC_RATES.zm : INC_RATES.sales;
     var ks = Object.keys(r.parts), two = ks.length > 1;
     function kv(l, v, c, b){ return '<div class="incs-kv"><span'+(b ? ' style="color:'+INK+';font-weight:600;"' : '')+'>'+l+'</span><span'+(/^<span/.test(v) ? ' class="w"' : '')+' style="'+(c ? 'color:'+c+';' : '')+(b ? 'font-weight:700;' : '')+'">'+v+'</span></div>'; }
-    function why(k){ var P = r.parts[k]; return r.noTarget ? 'no target set' : P.ach == null ? 'no GP%' : 'GP% '+P.ach+'% is below '+(P.minA || 75)+'%'; }
+    function why(k){ var P = r.parts[k]; return r.noTarget ? 'no target set' : P.ach == null ? 'no GP%' : (P.unit ? 'Core GP% ' : 'GP% ')+P.ach+'% is below '+(P.minA || 75)+'%'; }
     var perf = kv('Target GP', r.noTarget ? '–' : fmtCur(r.tgt))
       + ks.map(function(k){ var P = r.parts[k]; return kv(partLabel(k)+' GP achieved', fmtCur(P.gp)) + kv(partLabel(k)+' GP%', P.ach == null ? '–' : P.ach+'%', achC(P.ach)); }).join('');
     var brk = ks.map(function(k){
@@ -7794,7 +7799,7 @@ function _incBuildRun(q, held){
     asOn:incOutMeta && incOutMeta.asOn, arPaidDocs:incOutMeta ? incOutMeta.paidDocs : 0,
     by:currentUser ? { name:currentUser.name || '', email:currentUser.email || '' } : null,
     rules:{ lobs:INC_RUN_LOBS, minAchv:INC_MIN_ACHV, feePct:INC_MGMT_FEE_PCT, lateDays:(incOutMeta && incOutMeta.lateDays) || 30, rates:INC_RATES, coreLobs:INC_CORE_LOBS, surplusBar:_incSurplusOn() ? INC_SURPLUS_BAR : null,
-           unitParts:{ cross:{ unit:'kg', per:INC_UNIT_PARTS.cross.per, minAchv:INC_UNIT_MIN_ACHV }, tank:{ unit:'TEU', per:INC_UNIT_PARTS.tank.per, minAchv:INC_UNIT_MIN_ACHV } } },
+           unitParts:{ cross:{ unit:'kg', per:INC_UNIT_PARTS.cross.per, minAchv:INC_UNIT_MIN_ACHV, eligOn:'core' }, tank:{ unit:'TEU', per:INC_UNIT_PARTS.tank.per, minAchv:INC_UNIT_MIN_ACHV, eligOn:'core' } } },
     reps:repsOut, ships:Object.keys(ships).map(function(k){ var x = ships[k]; x.gp = Math.round(x.gp * 100) / 100; x.q = Math.round(x.q * 100) / 100; return x; }),
     recheck:recheck, checks:{ spGp:spGp, unassignedGp:unassignedGp, unassignedRows:unassignedRows }
   };
