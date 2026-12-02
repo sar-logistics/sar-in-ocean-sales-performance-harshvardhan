@@ -13990,9 +13990,15 @@ window.addEventListener('load', function() {
           var liveMonths = d.sales.months || [];
           var newMonths = ALL_FY_P.filter(function(m){ return liveMonths.indexOf(m) >= 0; });
           if (newMonths.length === 0) newMonths = liveMonths;
-          var dbUpdated = d.lastUpdated ? new Date(d.lastUpdated).getTime() : 0;
-          var cacheBuiltAt = d.sales._cachedAt || 0;
-          var salesChanged = dbUpdated > cacheBuiltAt;
+          // Compare the server's data with the copy SAVED IN THIS BROWSER (02-Dec-2026). This used to compare
+          // d.lastUpdated with d.sales._cachedAt, which ping never sends (both 0), so a browser kept its saved copy
+          // for ever - e.g. a login last used in September showed 0 for November until Refresh was clicked.
+          var _bc = getCachedSalesData();
+          var _browserAt = (_bc && _bc._cachedAt) || 0;
+          var _serverAt = d.sales.pushedAt ? new Date(d.sales.pushedAt).getTime() : 0;
+          var _dbAt = d.lastUpdated ? new Date(d.lastUpdated).getTime() : 0;
+          var salesChanged = !_browserAt || !_serverAt || _serverAt > _browserAt || _dbAt > _browserAt
+            || d.sales.repsRaw.length !== repsRawOriginal.length;
           if (!dataReady || salesChanged) {
             repsRawOriginal = d.sales.repsRaw;
             rebuildZoneRegionMap();
