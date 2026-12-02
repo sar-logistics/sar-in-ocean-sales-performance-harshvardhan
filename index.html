@@ -5816,6 +5816,20 @@ var INC_MGMT_FEE_PCT = 0.15; // Management fees: 15% of GP
 //   Sales (rep rows)  75%–99.99% → 3%,  100% and above → 7%
 //   ZM (zone rows)    75%–99.99% → 2%,  100% and above → 3%
 // The tier uses the level's own GP% for that period and part (Core / Cross). Below 75%: not eligible, no incentive.
+// Zonal managers who are also in Sales Performance as a sales rep (same person, different name), confirmed by the user
+// 2-Dec-2026. On the Incentive pages and in the payout runs that rep row is left out: the person is paid only the ZM
+// incentive, on the zone's GP (which still includes their own sales). Zone → that sales rep's name.
+var INC_ZM_SELF = {
+  'INZ01 (Deen Dayal)':'Deen Dayal | INZ01', 'INZ02 (Kamal Kant)':'Kamal Kant Tiwari | INZ02', 'INZ03 (Mukesh Palav)':'Mukesh Palav | INZ03',
+  'INZ04 (Nikhil Joshi)':'Nikhil Joshi | INZ04', 'INZ05 (Tanmay Sharma)':'Tanmay Sharma | INZ05', 'INZ06 (Chittranjan)':'Chittranjan Parihar | INZ06',
+  'INZ06A (Pankit)':'Pankit Basita | INZ06', 'INZ07 (Sudip Mazumder)':'Sudip Mazumder', 'INZ08 (Bhupati N)':'Narayana Bhupathi | INZ08',
+  'INZ09 (Saduddin S)':'Saduddin S | INZ09', 'INZ10 (Mugilan S)':'Mugilan Sundararajan', 'INZ11 (Surojen Lobo)':'Surojen Lobo | INZ11',
+  'INZ12 (Rahul Tiwari)':'Rahul Tiwari | INZ04', 'INZ14 (Shivangi Mehta)':'Shivangi Mehta', 'INZ15 (Anita Chowdhary)':'Anita chowdhary | INZ15'
+};
+function _incIsZmSelf(name){
+  var n = String(name || '').toLowerCase().trim();
+  return Object.keys(INC_ZM_SELF).some(function(z){ return INC_ZM_SELF[z].toLowerCase() === n; });
+}
 var INC_RATES = { sales:{ t1:3, t2:7 }, zm:{ t1:2, t2:3 } };
 function _incRate(level, gp, tgt){ var R = INC_RATES[level]; return R && tgt > 0 ? (gp / tgt >= 1 ? R.t2 : R.t1) : null; }
 // Sales reps (user 26-Nov-2026, Incentive Demo first, then everywhere): the rate is paid on the SURPLUS, not on
@@ -6113,7 +6127,7 @@ function _incFilterOptions(){
   if (_incFOptCache && _incFOptCache.key === key) return _incFOptCache;
   var keep = state.incF; state.incF = { region:'', zone:'', rep:'' };
   var list;
-  try { list = _incOwnFilters(function(){ return (repsRaw || []).filter(function(r){ return r.name && !r.isBranch; }).map(function(r){ return { name:r.name, zone:r.zone || 'Cross Sales', region:r.region || (window._zoneRegionMap || {})[r.zone] || '' }; }); }); }
+  try { list = _incOwnFilters(function(){ return (repsRaw || []).filter(function(r){ return r.name && !r.isBranch && !_incIsZmSelf(r.name); }).map(function(r){ return { name:r.name, zone:r.zone || 'Cross Sales', region:r.region || (window._zoneRegionMap || {})[r.zone] || '' }; }); }); }
   finally { state.incF = keep; }
   return (_incFOptCache = { key:key, reps:list });
 }
@@ -6315,6 +6329,8 @@ function _incentivePageInner(foldQ, pre){
   if (typeof B === 'string' || window._incCollect) return B;
   // Step 2: the calculation and the table
   var reps = B.reps, byZone = B.byZone, heads = B.heads, groups = B.groups; nCols = B.nCols;
+  // A zonal manager's own sales-rep row is left out (INC_ZM_SELF): paid only as ZM; the zone's GP still includes it
+  reps = reps.filter(function(r){ return !_incIsZmSelf(r.name); });
 
   function pct(gp, tgt){ return tgt > 0 ? Math.round(gp / tgt * 100) : null; }
   function fee(gp){ return Math.max(0, gp) * INC_MGMT_FEE_PCT; }
@@ -7190,7 +7206,7 @@ function _incTgtSp(fy){
   cap.forEach(function(c){
     var m = {}; if (have.length) src.forEach(function(mm, i){ m[mm] = c.tgt[i] || 0; });
     if (c.isZone) out.zones.push({ kind:'zone', name:c.name, initials:c.initials, avatarBg:c.avatarBg, m:m });
-    else if (c.isRep && !c.isBranch) out.reps.push({ kind:'rep', name:c.name, zone:c.zone || 'Cross Sales', initials:c.initials, avatarBg:c.avatarBg, m:m });
+    else if (c.isRep && !c.isBranch && !_incIsZmSelf(c.name)) out.reps.push({ kind:'rep', name:c.name, zone:c.zone || 'Cross Sales', initials:c.initials, avatarBg:c.avatarBg, m:m });
   });
   return (_incTgtSpCache = out);
 }
@@ -7730,7 +7746,7 @@ function _incCaptureQuarter(months){
 }
 function _incBuildRun(q, held){
   var cap = _incCaptureQuarter(q.months);
-  var reps = cap.filter(function(c){ return c.isRep && !c.isBranch; });
+  var reps = cap.filter(function(c){ return c.isRep && !c.isBranch && !_incIsZmSelf(c.name); });   // ZM's own rep row: not paid as a rep
   if (!reps.length) throw new Error('No sales reps found for ' + q.label);
   var inQ = {}; q.months.forEach(function(m){ inQ[m] = true; });
   var repByName = {}; reps.forEach(function(r){ repByName[r.name] = r; });
