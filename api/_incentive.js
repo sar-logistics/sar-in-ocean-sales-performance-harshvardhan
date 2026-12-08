@@ -542,6 +542,30 @@ async function incentiveSnapshotDelete(db, body) {
   if (runs.length) { await db.collection(LEDGER).deleteMany({ runId: { $in: runs.map((r) => r._id) } }); await db.collection(RUNS).deleteMany({ _id: { $in: runs.map((r) => r._id) } }); }
   return { status: 200, json: { success: true } };
 }
+// POST action=incentiveSnapshotAdopt { quarter, by } → production only, Admin only, once per quarter: production takes
+// staging's freeze of a quarter it hasn't frozen itself (user, 8-Dec-2026: Incentive went to production after Q1 FY27
+// had locked, so production uses the data staging froze then, not the data on the day it went live). The frozen data
+// is copied under production's own id (deleting staging's test freeze never touches it), with the original freeze time.
+async function incentiveSnapshotAdopt(db, body) {
+  if (lockEnv() !== "production") return { status: 403, json: { success: false, error: "Production only" } };
+  if (!(await _isAdmin(db, _em(body && body.by)))) return { status: 403, json: { success: false, error: "Admins only" } };
+  const quarter = String((body && body.quarter) || "");
+  if (!qOk(quarter)) return { status: 400, json: { success: false, error: "quarter like FY27-Q1 required" } };
+  const st = await incentiveLockState(db, quarter);
+  if (!st.locked) return { status: 400, json: { success: false, error: quarter + " isn't locked yet" } };
+  if (st.frozen) return { status: 409, json: { success: false, error: quarter + " is already frozen on production" } };
+  const src = await db.collection(SNAPS).findOne({ _id: "preview|" + quarter });
+  if (!src) return { status: 404, json: { success: false, error: "Staging has no freeze for " + quarter } };
+  const id = "production|" + quarter, snapId = id + "|" + new Date(src.frozenAt).getTime() + "-adopted";
+  const P = db.collection(SNAP_PARTS), parts = await P.find({ snapId: src.snapId }).toArray();
+  if (parts.length !== 2 + (src.rowParts || 0)) return { status: 409, json: { success: false, error: "Staging's freeze is incomplete (" + parts.length + " parts)" } };
+  try { for (const p of parts) await P.insertOne(Object.assign({}, p, { _id: snapId + String(p._id).slice(src.snapId.length), snapId })); }
+  catch (e) { await P.deleteMany({ snapId }); throw e; }
+  const meta = Object.assign({}, src, { _id: id, env: "production", snapId, adoptedFrom: src.snapId, adoptedAt: new Date(), adoptedBy: _em(body.by) });
+  try { await db.collection(SNAPS).insertOne(meta); }
+  catch (e) { await P.deleteMany({ snapId }); if (e && e.code === 11000) return { status: 409, json: { success: false, error: "Already frozen" } }; throw e; }
+  return { status: 200, json: { success: true, quarter, snapshot: meta } };
+}
 
 // ── Who can see the Incentive Summary tab ─────────────────────────
 // One settings document holds the e-mails that were granted access. Admins always have access and are the
@@ -681,4 +705,4 @@ async function incentiveRedoRuns(db, fromQuarter, why) {
 }
 
 module.exports = { incentiveOutstanding, incentiveHeld, incentiveRunSave, incentiveRuns, incentiveRun, incentiveShipment, incentiveRunDelete, incentiveAccess, incentiveAccessSave,
-  incentiveLock, incentiveLockState, incentiveDueQuarters, incentiveHeldShips, incentiveSnapshotFreeze, incentiveSnapshotPart, incentiveSnapshotDelete, incentiveRunFromSnapshot, incentiveTargets, incentiveTargetSave, incentiveRedoRuns, INC_LOCK };
+  incentiveLock, incentiveLockState, incentiveDueQuarters, incentiveHeldShips, incentiveSnapshotFreeze, incentiveSnapshotPart, incentiveSnapshotDelete, incentiveSnapshotAdopt, incentiveRunFromSnapshot, incentiveTargets, incentiveTargetSave, incentiveRedoRuns, INC_LOCK };
