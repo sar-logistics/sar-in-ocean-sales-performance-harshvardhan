@@ -6395,7 +6395,9 @@ function _incentivePageInner(foldQ, pre){
       // Eligible on the Core GP% (Core GP ÷ Target GP, as on the Core view) at least INC_UNIT_MIN_ACHV (user, 2-Dec-2026)
       var cg = e.coreGp || Z;
       var ach = cg.map(function(g, i){ return pct(g, e.tgt[i]); }), achT = pct(sum(cg), sum(e.tgt));
-      function yn(a){ return e.noTarget || a === null ? null : a >= INC_UNIT_MIN_ACHV; }
+      // Cross Sales is paid to sales reps only (user, 8-Dec-2026): a zone (zonal manager) is never eligible here
+      var zmNone = !!e.isZone;
+      function yn(a){ return zmNone || e.noTarget || a === null ? null : a >= INC_UNIT_MIN_ACHV; }
       var okC = ach.map(function(a){ return yn(a) === true; }), okT = yn(achT) === true;
       function gate(arr){ return arr.map(function(v, i){ return okC[i] ? v : null; }); }
       function gateT(arr){ return okT ? sum(arr) : null; }
@@ -6406,10 +6408,10 @@ function _incentivePageInner(foldQ, pre){
         rm[r.k] = gate(v); rmT[r.k] = gateT(v);
         ships[r.k] = (A.ship && A.ship[r.k]) || 0; shipsAll += ships[r.k];
       });
-      var net = minus(qty, all), N = sum(net), level = !e.isGrand;
+      var net = minus(qty, all), N = sum(net), level = !e.isGrand && !zmNone;
       var rate = gp.map(function(g, i){ return okC[i] && level ? U.per : null; }), rateT = okT && level ? U.per : null;
       return {
-        unit: U, unitKey: k, minAchv: INC_UNIT_MIN_ACHV, noFee: true, rate: rate, rateT: rateT,
+        unit: U, unitKey: k, minAchv: INC_UNIT_MIN_ACHV, noFee: true, rate: rate, rateT: rateT, zmNone: zmNone,
         qty: gate(qty), qtyT: gateT(qty),
         inc: net.map(function(n, i){ return rate[i] == null ? null : Math.max(0, n) * rate[i]; }), incT: rateT == null ? null : Math.max(0, N) * rateT,
         gp: gp, ach: ach, achT: achT, elig: ach.map(yn), eligT: yn(achT),
@@ -6450,7 +6452,7 @@ function _incentivePageInner(foldQ, pre){
         return { label:r.label, sub:true, ded:true, type:'qty', unit:Un.unit, color:'#475569', vals:P.rm[r.k], total:P.rmT[r.k], drill:ent.drillCells, rm:r.k, part:dp, note:ships(P.ships[r.k]) };
       }));
       rows.push({ label:'Total Incentive', type:'inc', unit:Un.unit, minA:INC_UNIT_MIN_ACHV, bold:true, primary:true, shade:true, color:'#6B3FA0', vals:P.inc, total:P.incT, rates:P.rate, rateT:P.rateT,
-        isZone:!!ent.isZone, ach:P.ach, noTgt:!!noT });
+        isZone:!!ent.isZone, ach:P.ach, noTgt:!!noT, zmNone:!!P.zmNone });
       return rows;
     }
     // Sales reps (surplus rule): the bar is one of the deductions, so Final GP after Deductions is already after it
@@ -6472,6 +6474,7 @@ function _incentivePageInner(foldQ, pre){
     return rows;
   }
   function fmtVal(v, p, r, a){
+    if (p.type === 'inc' && p.zmNone) return { t:'<span style="font-size:10.5px;font-weight:600;color:#A0AEC0;">Sales reps only</span>', c:'#A0AEC0', dash:true };
     // Total Incentive, not eligible: say why instead of a bare dash
     if (p.type === 'inc' && (v === null || v === undefined) && a != null && !p.noTgt)
       return { t:'<span style="font-size:10.5px;font-weight:600;color:#A0AEC0;">'+a+'% '+(p.unit ? 'Core GP%' : 'GP')+' · below '+(p.minA || 75)+'%</span>', c:'#A0AEC0', dash:true };
@@ -7374,7 +7377,7 @@ function _incSumData(M, part){
       var P = c[k];
       o.parts[k] = { gp:T(P.gp), ach:P.achT, elig:P.eligT === true, rate:P.rateT, inc:P.incT, fin:P.amtT, fee:P.feeT, ded:P.allT,
                      rm:P.rmT, ships:P.ships, noFee:!!P.noFee, surplus:!!P.surplus, sur:P.surT, bar:P.barT,
-                     unit:P.unit ? P.unit.unit : null, uL:P.unit ? P.unit.qtyLabel : '', units:P.unit ? P.unit.units : '', qty:P.qtyT, minA:P.minAchv || INC_MIN_ACHV };
+                     unit:P.unit ? P.unit.unit : null, uL:P.unit ? P.unit.qtyLabel : '', units:P.unit ? P.unit.units : '', qty:P.qtyT, minA:P.minAchv || INC_MIN_ACHV, zmNone:!!P.zmNone };
       gp += T(P.gp);
       if (P.eligT === true) elig = true;
       if (P.unit) { /* kgs / TEUs, not ₹: never added to Final GP */ }
@@ -7543,7 +7546,7 @@ function incSummaryPage(){
     var RT = Z ? INC_RATES.zm : INC_RATES.sales;
     var ks = Object.keys(r.parts), two = ks.length > 1;
     function kv(l, v, c, b){ return '<div class="incs-kv"><span'+(b ? ' style="color:'+INK+';font-weight:600;"' : '')+'>'+l+'</span><span'+(/^<span/.test(v) ? ' class="w"' : '')+' style="'+(c ? 'color:'+c+';' : '')+(b ? 'font-weight:700;' : '')+'">'+v+'</span></div>'; }
-    function why(k){ var P = r.parts[k]; return r.noTarget ? 'no target set' : P.ach == null ? 'no GP%' : (P.unit ? 'Core GP% ' : 'GP% ')+P.ach+'% is below '+(P.minA || 75)+'%'; }
+    function why(k){ var P = r.parts[k]; if (P.zmNone) return 'Cross Sales is paid to sales reps only'; return r.noTarget ? 'no target set' : P.ach == null ? 'no GP%' : (P.unit ? 'Core GP% ' : 'GP% ')+P.ach+'% is below '+(P.minA || 75)+'%'; }
     var perf = kv('Target GP', r.noTarget ? '–' : fmtCur(r.tgt))
       + ks.map(function(k){ var P = r.parts[k]; return kv(partLabel(k)+' GP achieved', fmtCur(P.gp)) + kv(partLabel(k)+' GP%', P.ach == null ? '–' : P.ach+'%', achC(P.ach)); }).join('');
     var brk = ks.map(function(k){
