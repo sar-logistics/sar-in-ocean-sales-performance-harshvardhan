@@ -2814,7 +2814,7 @@ function entities(){
   var list = _showGrand ? [grandEntity()] : [];
   getZones().forEach(function(z){
     if (_role !== 'sales rep') list.push(zoneEntity(z));
-    var isCollapsed = (currentUser&&(currentUser.role||'').toLowerCase().trim()==='sales rep') ? false : state.zoneOpen[z] === false; // default open unless explicitly collapsed
+    var isCollapsed = window._incForceOpen ? false : (currentUser&&(currentUser.role||'').toLowerCase().trim()==='sales rep') ? false : state.zoneOpen[z] === false; // default open unless explicitly collapsed
     if (!isCollapsed) {
       repsRaw.filter(function(r){ return r.zone === z; }).forEach(function(r){
         list.push(repEntity(r));
@@ -2852,6 +2852,7 @@ var IC = {
   dollar:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v8M9.8 9.6c0-1 1-1.6 2.2-1.6s2.2.6 2.2 1.6c0 2.4-4.4 1.2-4.4 3.6 0 1 1 1.6 2.2 1.6s2.2-.6 2.2-1.6"/></svg>',
   line:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V4M4 16l5-5 4 3 7-7"/></svg>',
   people:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="8.5" cy="9" r="2.6"/><circle cx="16" cy="10" r="2.2"/><path d="M3.5 19a5 5 0 0 1 10 0M14 19a4.5 4.5 0 0 1 6.5-4"/></svg>',
+  award:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="5"/><path d="M8.6 12.8L7 21l5-2.8L17 21l-1.6-8.2"/></svg>',
   sliders:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 7h14M5 12h14M5 17h14"/><circle cx="9" cy="7" r="2" fill="#fff"/><circle cx="15" cy="17" r="2" fill="#fff"/></svg>'
 };
 
@@ -2870,6 +2871,7 @@ function sidebarNav(){
       +navItem('Operation Pendency',state.page==='op',IC.clip,'page','op')
       +navItem('Finance Pendency',state.page==='finance',IC.dollar,'page','finance')
       +navItem('Accounts Receivable',state.page==='ar',IC.clip,'page','ar')
+      +navItem('Incentive',state.page==='incentive',IC.award,'page','incentive')
       +'<div style="height:1px;background:rgba(255,255,255,0.07);margin:7px 6px;"></div>'
       +crmNavItem()
     +'</div>'
@@ -2931,17 +2933,17 @@ function topbar(){
     // ── SINGLE ROW: View / Dates / Currency / Rate / Filters / Refresh → Feedback / Sign Out ──
     +'<div style="display:flex;align-items:center;gap:10px;padding:7px 16px 7px;overflow:visible;background:linear-gradient(180deg,#F9FBFE,#F2F6FB);">'
       // Report View dropdown — hidden on non-data pages
-      +(['usage','teams','admin','org','ar'].indexOf(state.page) >= 0 ? '' : '<div style="position:relative;display:inline-block;flex-shrink:0;">'
+      +(['usage','teams','admin','org','ar','incdemo','incentive'].indexOf(state.page) >= 0 ? '' : '<div style="position:relative;display:inline-block;flex-shrink:0;">'
         +'<div data-act="toggleViewDrop" style="display:flex;align-items:center;gap:7px;background:#FFFFFF;border-radius:999px;padding:8px 14px;font-size:12px;font-weight:700;color:#0D2B5E;cursor:pointer;user-select:none;transition:box-shadow 0.15s;white-space:nowrap;border:1.5px solid #D8E1F0;box-shadow:'+pillShadow+';'+(state.viewDropOpen?'box-shadow:0 0 0 2px #1D5FCC40,'+pillShadow+';':'')+'">'
           +'<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="'+(state.viewDropOpen?'#1D5FCC':'#7C93B8')+'" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M3 10h18M8 2v4M16 2v4"/></svg>'
-          +state.reportView+' View'
+          +(state.page==='incentive' ? (state.incView==='Yearly' ? 'Yearly' : 'Quarterly') : state.reportView)+' View'
           +'<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#9AAFC8" stroke-width="2.4" stroke-linecap="round" style="flex-shrink:0;transition:transform 0.2s;'+(state.viewDropOpen?'transform:rotate(180deg);':'')+'"><path d="M6 9l6 6 6-6"/></svg>'
         +'</div>'
         +(state.viewDropOpen
           ? '<div id="view-drop" style="position:fixed;background:#FFFFFF;border-radius:12px;box-shadow:0 8px 32px rgba(13,43,94,0.18),0 0 0 1px rgba(13,43,94,0.07);z-index:9999;min-width:160px;overflow:hidden;padding:4px;">'
-            +((state.page==='customers'||state.page==='agents'||state.page==='tradelane') ? ['Monthly','Yearly'] : ['Monthly','Weekly','Quarterly','Yearly']).map(function(v){
-              var active = state.reportView===v;
-              var desc = v==='Monthly'?'Month by month':v==='Weekly'?'Week by week':v==='Quarterly'?'Quarter view':v==='Yearly'?'Full year':'Custom range';
+            +((state.page==='customers'||state.page==='agents'||state.page==='tradelane') ? ['Monthly','Yearly'] : state.page==='incentive' ? ['Quarterly','Yearly'] : ['Monthly','Weekly','Quarterly','Yearly']).map(function(v){
+              var active = state.page==='incentive' ? (state.incView==='Yearly' ? 'Yearly' : 'Quarterly')===v : state.reportView===v;
+              var desc = state.page==='incentive' ? (v==='Yearly' ? 'Q1–Q4 of the year' : 'Paid quarters') : v==='Monthly'?'Month by month':v==='Weekly'?'Week by week':v==='Quarterly'?'Quarter view':v==='Yearly'?'Full year':'Custom range';
               return '<div data-act="setView" data-val="'+v+'" style="padding:9px 12px;border-radius:8px;cursor:pointer;transition:background 0.1s;">'
                 +'<div style="font-size:12px;font-weight:'+(active?'700':'600')+';color:'+(active?'#1D5FCC':'#0D2B5E')+';">'+v+' View</div>'
                 +'<div style="font-size:10px;color:#9AAFC8;margin-top:1px;">'+desc+'</div>'
@@ -2951,8 +2953,8 @@ function topbar(){
           : '')
       +'</div>')
       // ── View-specific date selector ──────────────────────────────────────
-      +(['usage','teams','admin','org','ar'].indexOf(state.page) >= 0 ? '' : (function(){
-        var v = state.reportView;
+      +(['usage','teams','admin','org','ar','incentive','incdemo'].indexOf(state.page) >= 0 ? '' : (function(){
+        var v = (state.page === 'incentive' && state.reportView === 'Quarterly') ? 'Monthly' : state.reportView; // Incentive Quarterly: FY quarters of the picked months
         var ps = pillShadow;
 
         // Shared dropdown pill builder
@@ -3103,7 +3105,7 @@ function topbar(){
         }
 
         // Sales Performance + Customer/Agent/Tradelane Insights: Monthly → pill FROM/TO dropdowns
-        if ((state.page==='sales' || state.page==='customers' || state.page==='agents' || state.page==='tradelane' || state.page==='op' || state.page==='finance') && v === 'Monthly') {
+        if ((state.page==='sales' || state.page==='customers' || state.page==='agents' || state.page==='tradelane' || state.page==='op' || state.page==='finance' || state.page==='incentive') && v === 'Monthly') {
           var fOpen = state.fromDropOpen, tOpen = state.toDropOpen;
           function custMonthPill(act, toggleAct, val, dropId, isOpen){
             var opts = months26.map(function(m){
@@ -3143,7 +3145,7 @@ function topbar(){
       // Filters — Sales Rep gets an LOB-only panel (no region/zone/rep: RLS
       // already limits them to their own data) and no button on Customers/
       // Agents/Tradelane, which have no LOB filter.
-      +(['admin','usage','org','teams','ar'].indexOf(state.page) >= 0 || ((currentUser && (currentUser.role||'').toLowerCase().trim()==='sales rep') && ['customers','agents','tradelane'].indexOf(state.page) >= 0) ? '' : (function(){
+      +(state.page === 'incentive' ? _incFilterBar() : ['admin','usage','org','teams','ar','incdemo'].indexOf(state.page) >= 0 || ((currentUser && (currentUser.role||'').toLowerCase().trim()==='sales rep') && ['customers','agents','tradelane'].indexOf(state.page) >= 0) ? '' : (function(){
         var _isInsightPg = ['customers','agents','tradelane'].indexOf(state.page) >= 0;
         var activeCount = (_isInsightPg ? 0 : state.filterLobs.length) + state.filterReps.length + (state.filterZones||[]).length + (state.filterRegions||[]).length;
         var isFOpen = state.filtersOpen;
@@ -5829,6 +5831,1862 @@ function financePage(){
 }
 
 
+/* ====================== INCENTIVE ====================== */
+// Sales incentive page. Layout matches Accounts Receivable (title row, KPI cards, table card).
+// No incentive data source yet, so the cards show dashes and the table shows an empty state.
+var INC_MGMT_FEE_PCT = 0.15; // Management fees: 15% of GP
+// Incentive rate (% of Final GP after Deductions) by level and GP% tier (user, 17-Nov-2026):
+//   Sales (rep rows)  75%–99.99% → 3%,  100% and above → 7%
+//   ZM (zone rows)    75%–99.99% → 2%,  100% and above → 3%
+// The tier uses the level's own GP% for that period and part (Core / Cross). Below 75%: not eligible, no incentive.
+// Zonal managers who are also in Sales Performance as a sales rep (same person, different name), confirmed by the user
+// 2-Dec-2026. On the Incentive pages and in the payout runs that rep row is left out: the person is paid only the ZM
+// incentive, on the zone's GP (which still includes their own sales). Zone → that sales rep's name.
+var INC_ZM_SELF = {
+  'INZ01 (Deen Dayal)':'Deen Dayal | INZ01', 'INZ02 (Kamal Kant)':'Kamal Kant Tiwari | INZ02', 'INZ03 (Mukesh Palav)':'Mukesh Palav | INZ03',
+  'INZ04 (Nikhil Joshi)':'Nikhil Joshi | INZ04', 'INZ05 (Tanmay Sharma)':'Tanmay Sharma | INZ05', 'INZ06 (Chittranjan)':'Chittranjan Parihar | INZ06',
+  'INZ06A (Pankit)':'Pankit Basita | INZ06', 'INZ07 (Sudip Mazumder)':'Sudip Mazumder', 'INZ08 (Bhupati N)':'Narayana Bhupathi | INZ08',
+  'INZ09 (Saduddin S)':'Saduddin S | INZ09', 'INZ10 (Mugilan S)':'Mugilan Sundararajan', 'INZ11 (Surojen Lobo)':'Surojen Lobo | INZ11',
+  'INZ12 (Rahul Tiwari)':'Rahul Tiwari | INZ04', 'INZ14 (Shivangi Mehta)':'Shivangi Mehta', 'INZ15 (Anita Chowdhary)':'Anita chowdhary | INZ15'
+};
+function _incIsZmSelf(name){
+  var n = String(name || '').toLowerCase().trim();
+  return Object.keys(INC_ZM_SELF).some(function(z){ return INC_ZM_SELF[z].toLowerCase() === n; });
+}
+var INC_RATES = { sales:{ t1:3, t2:7 }, zm:{ t1:2, t2:3 } };
+function _incRate(level, gp, tgt){ var R = INC_RATES[level]; return R && tgt > 0 ? (gp / tgt >= 1 ? R.t2 : R.t1) : null; }
+// Sales reps (user 26-Nov-2026, Incentive Demo first, then everywhere): the rate is paid on the SURPLUS, not on
+// Final GP. Surplus = Final GP after Deductions − the bar: 75% of GP Target at 75–99.99%, 100% of GP Target at 100%+.
+// 0 or negative → no incentive. Zonal managers: rate on the zone's Final GP, with no management fees.
+// Also applied by the server's payout runs (api/_incentive.js, rules.surplusBar).
+var INC_SURPLUS_BAR = { t1:0.75, t2:1 };
+function _incSurplusOn(){ return true; }
+var INC_MIN_ACHV = 75;        // Outstanding GP, fees and everything after them only apply from this ACHV % (GP ÷ GP Target)
+var INC_CORE_LOBS = ['SEA EXPORT', 'SEA IMPORT']; // Core; every other LOB is Cross
+// GP taken off before fees, once the target is met. A job counts under the first reason that fits, so the
+// three add up to "GP removed" without counting any job twice.
+var INC_RM = [
+  { k:'fl',     label:'Jobs where FL is not done' },                       // Financial Lock blank on the job
+  { k:'unpaid', label:'Jobs having O/S Amt' },                             // Ref No still has a positive outstanding in ar_outstanding
+  { k:'late',   label:'Jobs where the amount is paid more than 30 days overdue' } // fully paid, but more than 30 days past the due date (Trans. Date, OVR: ATA/ETA, + Credit Days)
+];
+function _incRmReason(row){
+  if (row.prov === 1) return 'fl';
+  if (!row.shipmentNo) return null;
+  var k = _incShipKey(row.shipmentNo);
+  if (incOutRefs && incOutRefs[k]) return 'unpaid';
+  if (incLateRefs && incLateRefs[k]) return 'late';
+  return null;
+}
+// Cross Sales parts paid per unit (user 27-Nov-2026; demo first, main page and payout runs since). Key = part key in calc():
+// 'cross' = Cross Sales - Air (chargeable kgs, ₹1 per kg), 'tank' = Cross Sales - Tank (TEUs, ₹2,500 per TEU).
+// Both: eligible at INC_UNIT_MIN_ACHV% (that part's GP ÷ GP Target), sales reps and zonal managers alike. Then the
+// same deductions as Core taken in units (FL not done, O/S, paid late; each job once), no management fees and no
+// surplus. Incentive = ₹per × Final units after Deductions. Other LOBs (GENERAL) are in no part and earn nothing.
+// The payout runs (api/_incentive.js) get the same rule through rules.unitParts.
+var INC_UNIT_MIN_ACHV = 50;
+var INC_UNIT_PARTS = {
+  cross: { label:'Cross Sales - Air', short:'Air', lobs:'Air Export + Air Import', re:/^AIR\b/, unit:'kg', units:'kgs', qtyLabel:'Air chargeable kgs', per:1,
+           qty:function(r){ var v = parseFloat(r && r.chargeableWeight); return isFinite(v) && v > 0 ? v : 0; } },
+  tank:  { label:'Cross Sales - Tank', short:'Tank', lobs:'ISO Tank Export + ISO Tank Import', re:/^ISO\s*TANK/, unit:'TEU', units:'TEUs', qtyLabel:'Tank TEUs', per:2500,
+           qty:function(r){ var v = parseFloat(r && (r.t != null ? r.t : r.teu)); return isFinite(v) && v > 0 ? v : 0; } }
+};
+function _incUnitOn(){ return true; }
+function _incUnitOf(lob){ var L = String(lob || '').toUpperCase().trim(); for (var k in INC_UNIT_PARTS) if (INC_UNIT_PARTS[k].re.test(L)) return k; return null; }
+function _incFmtUnit(v, unit){ return v == null ? '–' : (unit === 'kg' ? Math.round(v) : Math.round(v * 100) / 100).toLocaleString('en-IN') + ' ' + unit; }
+function _incParts(){ return _incUnitOn() ? ['core', 'cross', 'tank'] : ['core', 'cross']; }
+function _incPartName(k){ return k === 'core' ? 'Core' : _incUnitOn() && INC_UNIT_PARTS[k] ? INC_UNIT_PARTS[k].label : k === 'cross' ? 'Cross' : k === 'all' ? (_incUnitOn() ? 'All' : 'Core + Cross') : k; }
+// Payout-run part of a shipment: core, cross (Air), tank, or other (GENERAL …: no incentive)
+function _incRunPart(lob){ return _incIsCore(lob) ? 'core' : _incUnitOf(lob) || 'other'; }
+function _incIsCore(lob){ return INC_CORE_LOBS.indexOf(String(lob || '').toUpperCase().trim()) > -1; }
+
+// Shipments with a positive outstanding in ar_outstanding (matched on "Ref No")
+var incOutRefs = null, incLateRefs = null, incOutMeta = null, incOutLoading = false, incOutError = '';
+function fetchIncentiveOutstanding(callback, force){
+  incOutLoading = true;
+  fetch('/api/mongo-batch?action=incentiveOutstanding' + (force ? '&force=1' : ''))
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+      if (!d || !d.success) throw new Error((d && d.error) || 'Outstanding data failed to load');
+      var set = {};
+      (d.refs || []).forEach(function(k){ set[k] = true; });
+      incOutRefs = set;
+      incLateRefs = d.lateRefs || {};
+      incOutMeta = { asOn:d.asOn, docsWithRef:d.docsWithRef || 0, fields:d.fields || null, paidDocs:d.paidDocs || 0, lateDays:d.lateDays || 30, pushedAt:d.pushedAt || null };
+      incOutError = '';
+    })
+    .catch(function(e){ incOutError = e.message || String(e); incOutRefs = null; })
+    .finally(function(){ incOutLoading = false; if (callback) callback(); });
+}
+function incRetry(){ incOutError = ''; fetchIncentiveOutstanding(function(){ render(); }, true); render(); }
+// Core (SEA EXPORT / SEA IMPORT) or Cross (every other LOB): which part every row shows. Core by default.
+function incSetPart(p){ state[state.page === 'incdemo' ? 'incDemoPart' : 'incPart'] = _incParts().indexOf(p) > -1 ? p : 'core'; render(); }
+function incToggleZone(z){ state.incZoneOpen = state.incZoneOpen || {}; state.incZoneOpen[z] = !state.incZoneOpen[z]; render(); }
+function incRateInfo(){ state.incRateOpen = !state.incRateOpen; render(); }
+function incToggleAllZones(open){
+  state.incZoneOpen = {};
+  if (open) (window._incZoneNames || []).forEach(function(z){ state.incZoneOpen[z] = true; });
+  render();
+}
+function incToggleGp(k){ state.incGpOpen = state.incGpOpen || {}; state.incGpOpen[k] = !state.incGpOpen[k]; render(); }
+// Click on a GP / GP removed number: the same shipment drill-through as Sales Performance.
+// data-rm = 'all' (every removed job) or one INC_RM reason: only those jobs are listed.
+function incDrill(el){
+  if (state.page === 'incentive') return _incOwnFilters(function(){ return _incDrillPick(el); });
+  return _incDrillPick(el);
+}
+function _incDrillPick(el){
+  var F = _incFrozenFor(el.getAttribute('data-q') || (state.incTab === 'summary' ? _incSumQuarter().q.key : _incPayQuarter().key));
+  if (!F) return _incDrillOne(el);
+  var R = window.render; window.render = function(){};   // draw once, after today's data is back
+  try { _incWithData(F, function(){ _incDrillOne(el); }); } finally { window.render = R; }
+  render();
+}
+function _incDrillOne(el){
+  var entity = el.getAttribute('data-entity'), col = el.getAttribute('data-col'), val = el.getAttribute('data-val');
+  var rm = el.getAttribute('data-rm') || '', part = el.getAttribute('data-part') || '';
+  openDrill(entity, 'GP', col, val);
+  if ((!rm && !part) || !state.drill || !state.drill.rows) return;
+  var rows = state.drill.rows.filter(function(r){
+    if (rm) { var why = _incRmReason(r); if (rm === 'all' ? !why : why !== rm) return false; }
+    if (part === 'core' && !_incIsCore(r.lob)) return false;
+    if (part === 'cross' && _incIsCore(r.lob)) return false;
+    if (part.indexOf('unit:') === 0 && _incUnitOf(r.lob) !== part.slice(5)) return false;
+    return true;
+  });
+  var gp = 0, prov = 0, act = 0, rev = 0, met = 0;
+  rows.forEach(function(r){ gp += r.g || 0; rev += r.r || 0; met += r.m || 0; if (r.prov === 1) prov += r.g || 0; else act += r.g || 0; });
+  var rmL = rm === 'all' ? 'GP removed' : rm ? 'GP removed: ' + ((INC_RM.filter(function(x){ return x.k === rm; })[0] || {}).label || rm) : 'GP';
+  var tag = rmL + (part ? ' – ' + (part.indexOf('unit:') === 0 ? INC_UNIT_PARTS[part.slice(5)].label : part === 'core' ? 'Core' : 'Cross') : '');
+  state.drill = Object.assign({}, state.drill, { entity: entity + ' (' + tag + ')', rows: rows, count: rows.length,
+    totalGP: gp, totalProvGP: prov, totalActualGP: act, totalRevenue: rev, totalCost: rev - gp, totalMetric: met,
+    columnFilters: {}, openFilterCol: null, filterDraft: {} });
+  renderDrillOnly();
+}
+// Keep the Incentive table where it was when the page is redrawn: opening / closing a drill-through, ▶ groups,
+// zones, Core / Cross. render() rebuilds the page, and the table's own scroll box would start again at the top.
+function _incKeepScroll(name){
+  var orig = window[name];
+  if (typeof orig !== 'function' || orig._incKeep) return;
+  var w = function(){
+    if (state.page !== 'incentive' && state.page !== 'incdemo') return orig.apply(this, arguments);
+    var sc = document.getElementById('incScroll'), ms = document.getElementById('main-slot');
+    var pos = { t:sc ? sc.scrollTop : 0, l:sc ? sc.scrollLeft : 0, m:ms ? ms.scrollTop : 0 };
+    var out = orig.apply(this, arguments);
+    function put(){
+      if (state.page !== 'incentive' && state.page !== 'incdemo') return;
+      var sc2 = document.getElementById('incScroll'), ms2 = document.getElementById('main-slot');
+      // render() clears main-slot's overflow (style.overflow = '' also wipes the overflow-y:auto it is declared
+      // with), so the page area stops being a scroll box: it grows to the page's full height inside the
+      // overflow:hidden shell and can't be scrolled. Give it back its scrolling on the Incentive page.
+      if (ms2) ms2.style.overflowY = 'auto';
+      if (sc2) { sc2.scrollTop = pos.t; sc2.scrollLeft = pos.l; }
+      if (ms2) ms2.scrollTop = pos.m;
+    }
+    put(); requestAnimationFrame(put);
+    return out;
+  };
+  w._incKeep = true;
+  window[name] = w;
+}
+_incKeepScroll('render'); _incKeepScroll('renderKeepTopbar');
+function _incShipKey(v){ return String(v == null ? '' : v).trim().toUpperCase(); }
+
+// Quarterly view on this page: FY quarters (Q1 Apr–Jun … Q4 Jan–Mar) side by side for the months picked
+// in From/To, added up from Sales Performance's monthly columns. Monthly and Yearly follow Sales Performance.
+// Payout timing (user, 17-Nov-2026): a quarter's incentive is paid two quarters later. The page shows only the
+// quarter being paid now, from today's date: in Q3 FY27 (Oct–Dec 26) that is Q1 FY27 (Apr–Jun 26).
+function _incPayQuarter(now){
+  now = now || new Date();
+  var m = now.getMonth(), y = now.getFullYear();
+  var fy = m >= 3 ? y + 1 : y, q = m >= 3 ? Math.floor((m - 3) / 3) + 1 : 4;
+  var n = fy * 4 + (q - 1) - 2, pfy = Math.floor(n / 4), pq = n % 4 + 1;
+  var months = [0, 1, 2].map(function(k){
+    var mm = (pq - 1) * 3 + 3 + k, yy = pfy - 1;
+    if (mm >= 12) { mm -= 12; yy += 1; }
+    return MONTH_IDX_TO_NAME[mm] + '-' + String(yy).slice(-2);
+  });
+  return { key:'FY' + String(pfy).slice(-2) + '-Q' + pq, label:'Q' + pq + ' FY' + String(pfy).slice(-2), months:months,
+           payLabel:'Q' + q + ' FY' + String(fy).slice(-2) };
+}
+// One FY quarter by key ('FY27-Q2'): its months and the quarter it is paid in (two quarters later)
+function _incQuarterOf(key){
+  var fy = 2000 + parseInt(key.slice(2, 4), 10), q = parseInt(key.slice(-1), 10);
+  var n = fy * 4 + (q - 1) + 2, payFy = Math.floor(n / 4), payQ = n % 4 + 1;
+  var months = [0, 1, 2].map(function(k){
+    var mm = (q - 1) * 3 + 3 + k, yy = fy - 1;
+    if (mm >= 12) { mm -= 12; yy += 1; }
+    return MONTH_IDX_TO_NAME[mm] + '-' + String(yy).slice(-2);
+  });
+  return { key:key, label:'Q' + q + ' FY' + String(fy).slice(-2), months:months, payLabel:'Q' + payQ + ' FY' + String(payFy).slice(-2), fy:fy, q:q };
+}
+// Calculation tab quarters (user, 19-Nov-2026): this year = every quarter of the pay quarter's FY up to the one
+// being paid now (Q4 FY27 → Q1, Q2 FY27); last year = Q1–Q4 of the FY before, offered only from the first locked
+// FY (never before INC_LOCK.firstQuarter). The Summary stays on the quarter being paid now.
+function _incCalcYears(){
+  var pq = _incPayQuarter(), cur = _incQuarterOf(pq.key), L = incLock[pq.key];
+  var first = (L && L.firstQuarter) || 'FY27-Q1', firstFy = 2000 + parseInt(first.slice(2, 4), 10);
+  function key(fy, q){ return 'FY' + String(fy).slice(-2) + '-Q' + q; }
+  function ok(k){ return k >= first; }   // 'FY27-Q1' style keys sort in time order
+  var thisY = [1, 2, 3, 4].filter(function(q){ return q <= cur.q; }).map(function(q){ return key(cur.fy, q); }).filter(ok);
+  var lastY = cur.fy - 1 >= firstFy ? [1, 2, 3, 4].map(function(q){ return key(cur.fy - 1, q); }).filter(ok) : [];
+  return { pq:pq, fy:cur.fy, thisY:thisY, lastY:lastY };
+}
+// Summary quarter (user, 19-Nov-2026): a dropdown, the quarter being paid now by default; this year's earlier paid
+// quarters and last year's can be picked. Newest first.
+function _incSumQuarter(){
+  var Y = _incCalcYears(), keys = Y.thisY.slice().reverse().concat(Y.lastY.slice().reverse());
+  if (keys.indexOf(Y.pq.key) === -1) keys.unshift(Y.pq.key);
+  var k = state.incSumQ && keys.indexOf(state.incSumQ) !== -1 ? state.incSumQ : Y.pq.key;
+  return { q:_incQuarterOf(k), keys:keys, pq:Y.pq, fy:Y.fy };
+}
+function incSumSetQ(k){ state.incSumQ = k; render(); }
+function incSetYear(v){ state.incYear = v === 'last' ? 'last' : 'this'; render(); }
+function _incYearPicker(Y, last){
+  if (!Y.lastY.length) return '';
+  function fy(n){ return 'FY' + String(n).slice(-2); }
+  return '<select onchange="incSetYear(this.value)" aria-label="Financial year" class="btnq" style="border:1.5px solid #D8E1F0;background:#fff;border-radius:999px;padding:4px 10px;font-size:11px;font-weight:700;color:#1E3A66;cursor:pointer;">'
+    + '<option value="this"'+(last ? '' : ' selected')+'>'+fy(Y.fy)+' · this year</option>'
+    + '<option value="last"'+(last ? ' selected' : '')+'>'+fy(Y.fy - 1)+' · last year</option></select>';
+}
+// Several quarters, each worked out on its own (frozen) data, put side by side as the table's columns
+// Per-unit parts (INC_UNIT_PARTS), per column: GP, units, units removed per INC_RM reason (and how many jobs)
+function newUnits(blank){
+  var out = {};
+  Object.keys(INC_UNIT_PARTS).forEach(function(k){
+    var o = out[k] = { gp:blank(), q:blank(), rm:{}, ship:{} };
+    INC_RM.forEach(function(r){ o.rm[r.k] = blank(); o.ship[r.k] = 0; });
+  });
+  return out;
+}
+function _incAddUnits(dstAll, srcAll, off){
+  if (!srcAll) return;
+  Object.keys(INC_UNIT_PARTS).forEach(function(k){
+    var dst = dstAll[k], src = srcAll[k]; if (!src) return;
+    ['gp', 'q'].forEach(function(f){ (src[f] || []).forEach(function(v, i){ dst[f][off + i] = v; }); });
+    INC_RM.forEach(function(r){ ((src.rm || {})[r.k] || []).forEach(function(v, i){ dst.rm[r.k][off + i] = v; }); dst.ship[r.k] += (src.ship || {})[r.k] || 0; });
+  });
+}
+function _incMergeQuarters(ms, qs){
+  var offs = [], nTot = 0;
+  ms.forEach(function(m){ offs.push(nTot); nTot += m.nCols; });
+  function blank(){ return new Array(nTot).fill(0); }
+  function blankRm(){ var rm = {}; INC_RM.forEach(function(r){ rm[r.k] = { all:blank(), core:blank(), ship:0, shipCore:0 }; }); return rm; }
+  function addRm(dst, src, off){
+    INC_RM.forEach(function(r){
+      var a = src && src[r.k]; if (!a) return;
+      var d = dst[r.k];
+      a.all.forEach(function(v, i){ d.all[off + i] = v; }); a.core.forEach(function(v, i){ d.core[off + i] = v; });
+      d.ship += a.ship || 0; d.shipCore += a.shipCore || 0;
+    });
+  }
+  // The latest quarter decides the order, zone and name details; earlier-only names follow
+  function ents(list, isRep){
+    var by = {}, out = [];
+    for (var qi = list.length - 1; qi >= 0; qi--) list[qi].forEach(function(e){
+      if (by[e.name]) return;
+      var o = Object.assign({}, e, { gp:blank(), tgt:blank(), coreGp:blank(), rm:blankRm(), units:newUnits(blank), noTarget:true,
+                                     drillCells:[e.drillCells ? e.drillCells[0] : null].concat(new Array(nTot).fill(null)) });
+      delete o._calc; by[e.name] = o; out.push(o);
+    });
+    list.forEach(function(arr, qi){
+      var off = offs[qi];
+      arr.forEach(function(e){
+        var o = by[e.name];
+        e.gp.forEach(function(v, i){ o.gp[off + i] = v; });
+        e.tgt.forEach(function(v, i){ o.tgt[off + i] = v; });
+        if (e.coreGp) e.coreGp.forEach(function(v, i){ o.coreGp[off + i] = v; });
+        if (isRep) { addRm(o.rm, e.rm, off); _incAddUnits(o.units, e.units, off); }
+        if (isRep || e.isZone) o.noTarget = o.noTarget && !!e.noTarget;
+        (e.drillCells || []).slice(1).forEach(function(c, i){ if (c) o.drillCells[off + i + 1] = Object.assign({}, c, { q:qs[qi].key }); });
+      });
+    });
+    return out;
+  }
+  var byZone = {};
+  ms.forEach(function(m, qi){
+    Object.keys(m.byZone).forEach(function(z){
+      var A = byZone[z] || (byZone[z] = { core:blank(), rm:blankRm(), units:newUnits(blank) }), a = m.byZone[z];
+      a.core.forEach(function(v, i){ A.core[offs[qi] + i] = v; });
+      addRm(A.rm, a.rm, offs[qi]);
+      _incAddUnits(A.units, a.units, offs[qi]);
+    });
+  });
+  var heads = [];
+  ms.forEach(function(m, qi){
+    var Q = qs[qi], L = incLock[Q.key], F = _incFrozenFor(Q.key);
+    m.heads.forEach(function(h){
+      if (m.blank) { heads.push({ top:h.top, sub:h.sub, note:'Not paid yet' }); return; }
+      // Under the quarter: when it locked (the date its data was frozen), or when it locks
+      heads.push({ top:h.top, sub:h.sub, note:L && L.frozen ? 'Locked: ' + _incDay(L.frozen.frozenAt) : L && L.lockAt ? 'Locks: ' + _incDay(L.lockAt) : '' });
+    });
+  });
+  var blankCols = []; ms.forEach(function(m){ for (var i = 0; i < m.nCols; i++) blankCols.push(!!m.blank); });
+  return { reps:ents(ms.map(function(m){ return m.reps; }), true), zones:ents(ms.map(function(m){ return m.zones; }), false),
+           byZone:byZone, heads:heads, groups:null, nCols:nTot, multi:ms.length > 1, blank:blankCols };
+}
+/* Incentive's own filters (user, 1-Dec-2026): Region / Zone / Sales rep in the top bar. Sales Performance's filters
+   (LOB included) never apply on the Incentive page, and these never change the other pages. LOBs: the payout runs' set
+   (INC_RUN_LOBS), so the screen matches the saved runs. Per-rep visibility (role) still applies as everywhere. */
+function _incF(){ return state.incF || (state.incF = { region:'', zone:'', rep:'' }); }
+function _incOwnFilters(fn){
+  var F = _incF(), keep = { fl:state.filterLobs, fz:state.filterZones, fr:state.filterReps, fg:state.filterRegions, fgl:state.filterGl };
+  try {
+    state.filterLobs = INC_RUN_LOBS.slice(); state.filterGl = [];
+    state.filterRegions = F.region ? [F.region] : []; state.filterZones = F.zone ? [F.zone] : []; state.filterReps = F.rep ? [F.rep] : [];
+    computeFilteredRepsRaw();
+    return fn();
+  } finally {
+    state.filterLobs = keep.fl; state.filterZones = keep.fz; state.filterReps = keep.fr; state.filterRegions = keep.fg; state.filterGl = keep.fgl;
+    computeFilteredRepsRaw();
+  }
+}
+// The choices: every rep this user can see (role applied), with their zone and region
+var _incFOptCache = null;
+function _incFilterOptions(){
+  var key = repsRawOriginal.length + '|' + (currentUser ? currentUser.email + '|' + currentUser.role : '');
+  if (_incFOptCache && _incFOptCache.key === key) return _incFOptCache;
+  var keep = state.incF; state.incF = { region:'', zone:'', rep:'' };
+  var list;
+  try { list = _incOwnFilters(function(){ return (repsRaw || []).filter(function(r){ return r.name && !r.isBranch && !_incIsZmSelf(r.name); }).map(function(r){ return { name:r.name, zone:r.zone || 'Cross Sales', region:r.region || (window._zoneRegionMap || {})[r.zone] || '' }; }); }); }
+  finally { state.incF = keep; }
+  return (_incFOptCache = { key:key, reps:list });
+}
+function incFilter(k, v){
+  var F = _incF(), reps = _incFilterOptions().reps;
+  F[k] = v || '';
+  if (F.zone && F.region && !reps.some(function(r){ return r.zone === F.zone && r.region === F.region; })) F.zone = '';
+  if (F.rep && !reps.some(function(r){ return r.name === F.rep && (!F.zone || r.zone === F.zone) && (!F.region || r.region === F.region); })) F.rep = '';
+  render();
+}
+function _incFilterBar(){
+  if (!dataReady || !repsRawOriginal.length) return '';
+  var F = _incF(), any = F.region || F.zone || F.rep, reps = _incFilterOptions().reps;
+  var sel = 'border:1.5px solid #D8E1F0;border-radius:999px;padding:7px 12px;font-size:12px;font-weight:700;font-family:inherit;color:#0D2B5E;background:#FFFFFF;cursor:pointer;box-shadow:0 1px 2px rgba(13,43,94,0.06),0 1px 1px rgba(13,43,94,0.04);max-width:220px;';
+  function uniq(a){ var o = []; a.forEach(function(x){ if (x && o.indexOf(x) === -1) o.push(x); }); return o.sort(); }
+  var regions = uniq(reps.map(function(r){ return r.region; }));
+  var zones = uniq(reps.filter(function(r){ return !F.region || r.region === F.region; }).map(function(r){ return r.zone; }));
+  var names = uniq(reps.filter(function(r){ return (!F.region || r.region === F.region) && (!F.zone || r.zone === F.zone); }).map(function(r){ return r.name; }));
+  function box(k, all, list, label){
+    return '<select aria-label="'+label+'" onchange="incFilter(\''+k+'\', this.value)" style="'+sel+(F[k] ? 'border-color:#6488D6;background:#EEF3FC;' : '')+'">'
+      + '<option value="">'+all+'</option>' + list.map(function(o){ return '<option value="'+esc(o)+'"'+(F[k] === o ? ' selected' : '')+'>'+esc(o)+'</option>'; }).join('') + '</select>';
+  }
+  return '<div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">'
+    + (regions.length > 1 ? box('region', 'All regions', regions, 'Region') : '')
+    + (zones.length > 1 ? box('zone', 'All zones', zones, 'Zone') : '')
+    + (names.length > 1 ? box('rep', 'All sales reps', names, 'Sales rep') : '')
+    + (any ? '<button onclick="state.incF={region:\'\',zone:\'\',rep:\'\'};render();" class="btnq" style="border:none;background:transparent;color:#2C4E82;font-size:11.5px;font-weight:700;cursor:pointer;">Clear</button>' : '')
+  + '</div>';
+}
+function incentivePage(){ return _incOwnFilters(_incentivePageMain); }
+function _incentivePageMain(){
+  if (state.incTab === 'targets' && (_incCanTargets() || _incIsAdmin())) return _incTabs() + incTargetsPage();
+  // A locked quarter is shown from the data frozen on its lock date (same calculation, frozen inputs)
+  var pq = _incPayQuarter(), gate = _incLockGate(pq.key);
+  if (gate) return _incTabs() + gate;
+  // The Incentive Targets (they replace the Sales Performance targets on these tabs)
+  if (!incTargets) {
+    if (incTargetsErr) return _incTabs() + '<div style="padding:40px 24px;text-align:center;color:#B83A2B;font-size:12px;font-weight:600;">Couldn’t load the Incentive targets: '+esc(incTargetsErr)+'<div style="margin-top:12px;"><button onclick="incTargetsErr=\'\';_incTargetsLoad(true);render();" class="btnq" style="border:1.5px solid #D8E1F0;background:#fff;border-radius:999px;padding:6px 14px;font-size:11.5px;font-weight:700;color:#2C4E82;cursor:pointer;">Try again</button></div></div>';
+    _incTargetsLoad();
+    return _incTabs() + '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:80px;gap:14px;"><div class="login-spinner" style="width:36px;height:36px;border-width:3px;"></div><div style="font-size:13px;color:#9AAFC8;font-weight:500;">Loading targets…</div></div>';
+  }
+  if (state.incTab === 'summary' && _incCanSummary()) {
+    var sq = _incSumQuarter().q.key, sg = sq === pq.key ? '' : _incLockGate(sq, true);
+    if (sg) return _incTabs() + sg;
+    return _incWithData(_incFrozenFor(sq), function(){ window._incYearSel = ''; return _incTabs() + incSummaryPage(); });
+  }
+  // Calculation: one column per quarter of the year picked, each from its own frozen data
+  var Y = _incCalcYears(), last = state.incYear === 'last' && Y.lastY.length > 0;
+  var qs = (last ? Y.lastY : Y.thisY).map(_incQuarterOf);
+  if (!qs.length) qs = [_incQuarterOf(pq.key)];
+  // Yearly view: all four quarters of the year; the ones not paid yet stay empty
+  var yearly = false, fyQ = 'FY' + String(last ? Y.fy - 1 : Y.fy).slice(-2) + '-Q';
+  var all4 = yearly ? [1, 2, 3, 4].map(function(n){ return _incQuarterOf(fyQ + n); }) : qs;
+  for (var i = 0; i < qs.length; i++) { var g = qs[i].key === pq.key ? '' : _incLockGate(qs[i].key, true); if (g) return _incTabs() + g; }
+  var keep = { reportView:state.reportView, dateFrom:state.dateFrom, dateTo:state.dateTo };
+  var ms = [], paidK = {};
+  qs.forEach(function(x){ paidK[x.key] = true; });
+  try {
+    for (var j = 0; j < all4.length; j++) {
+      var Q = all4[j];
+      if (!paidK[Q.key]) { ms.push({ blank:true, reps:[], zones:[], byZone:{}, nCols:1, heads:[{ top:Q.label, sub:Q.months[0] + ' – ' + Q.months[2] }] }); continue; }
+      var m = _incWithData(_incFrozenFor(Q.key), function(){
+        state.reportView = 'Monthly'; state.dateFrom = Q.months[0]; state.dateTo = Q.months[2];
+        window._incCollect = true;
+        try { return _incentivePageInner(true); } finally { window._incCollect = false; }
+      });
+      if (typeof m === 'string') return _incTabs() + m;   // still loading, or nothing for this quarter
+      ms.push(m);
+    }
+  } finally { state.reportView = keep.reportView; state.dateFrom = keep.dateFrom; state.dateTo = keep.dateTo; }
+  var only = !yearly && qs.length === 1 && qs[0].key === pq.key, lastQ = qs[qs.length - 1];
+  window._incPay = only ? pq
+    : { key:lastQ.key, label:lastQ.label, months:lastQ.months, payLabel:lastQ.payLabel,
+        text:'for ' + (yearly ? all4[0].label + ' – ' + all4[3].label : qs[0].label + (qs.length > 1 ? ' – ' + lastQ.label : '')) };
+  window._incYearSel = _incYearPicker(Y, last);
+  try {
+    // Drawn on the latest quarter's data (zone regions, outstanding notes); the numbers are already worked out
+    return _incTabs() + _incWithData(_incFrozenFor(lastQ.key), function(){ return _incentivePageInner(true, _incMergeQuarters(ms, all4)); });
+  } finally { window._incYearSel = ''; }
+}
+function _incentivePageInner(foldQ, pre){
+  var idxs = filteredMonthIndices();
+  function spinner(msg){
+    return '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:80px;gap:14px;"><div class="login-spinner" style="width:36px;height:36px;border-width:3px;"></div><div style="font-size:13px;color:#9AAFC8;font-weight:500;">'+msg+'</div></div>';
+  }
+  function emptyBox(title, msg){
+    return '<div style="background:#FFFFFF;border:1px solid #E8EDF6;border-radius:14px;padding:64px 32px;text-align:center;">'
+      +'<div style="font-size:14px;font-weight:700;color:#3C5275;">'+title+'</div>'
+      +'<div style="font-size:12px;color:#9AAFC8;margin-top:8px;">'+msg+'</div></div>';
+  }
+  var nCols = 0;
+  function zeros(){ return new Array(nCols).fill(0); }
+  function newAgg(){
+    var rm = {};
+    INC_RM.forEach(function(r){ rm[r.k] = { all:zeros(), core:zeros(), ship:0, shipCore:0 }; });
+    return { core:zeros(), rm:rm, units:newUnits(zeros) };
+  }
+  function withAgg(ent, A){
+    A = A || newAgg();
+    ent.coreGp = A.core; ent.rm = A.rm; ent.units = A.units;
+    return ent;
+  }
+  // Step 1 (one quarter, on whatever data is in place): GP, Target, Core GP and GP removed per rep and zone.
+  // pre = the same thing already worked out (several quarters put side by side by incentivePage).
+  var B = pre || (function(){
+  if (state.reportView === 'Weekly' && !weekDataLoaded()) {
+    if (!_weekDataLoading && !_weekDataFetched) fetchWeekDataIfNeeded(function(){ if(state.reportView==='Weekly') render(); });
+    else if (_weekDataFetched && !_weekDataLoading) { _weekDataFetched = false; fetchWeekDataIfNeeded(function(){ if(state.reportView==='Weekly') render(); }); }
+    return spinner('Loading weekly data…');
+  }
+  if (!dataReady || repsRawOriginal.length === 0) return spinner('Loading your data…');
+  if (!hasDataForIndices(idxs)) return emptyBox('No data for this period', 'Try selecting a different period.');
+
+  // Shipment-level rows (Sales Performance drill data) and the outstanding Ref Nos
+  if (!allDrillRows || !allDrillRows.length) { loadDrillData(function(){ if (state.page === 'incentive') render(); }); return spinner('Loading shipments…'); }
+  if (incOutError) {
+    return '<div style="padding:40px 24px;text-align:center;color:#B83A2B;font-size:12px;font-weight:600;">Couldn’t load outstanding from ar_outstanding: '+esc(incOutError)
+      +'<div style="margin-top:12px;"><button onclick="incRetry()" class="btnq" style="border:1.5px solid #D8E1F0;background:#fff;border-radius:999px;padding:6px 14px;font-size:11.5px;font-weight:700;color:#2C4E82;cursor:pointer;">Try again</button></div></div>';
+  }
+  if (!incOutRefs) { if (!incOutLoading) fetchIncentiveOutstanding(function(){ if (state.page === 'incentive') render(); }); return spinner('Loading outstanding…'); }
+
+  // Same per-column GP and Target as the Sales Performance grid, for every rep
+  window._incCapture = []; window._incForceOpen = true;
+  var tr, cap;
+  try { tr = tableRows(); } finally { cap = window._incCapture; window._incCapture = null; window._incForceOpen = false; }
+  if (tr.length === 1 && tr[0].noData) return emptyBox('No data for this quarter', esc(tr[0].msg));
+  var gpRows = tr.filter(function(r){ return r.toggleType === 'gp'; });
+  if (gpRows.length === cap.length) cap.forEach(function(c, i){ c.drillCells = gpRows[i].cells; });
+  var qCols = null;
+  if (foldQ) {
+    var qByKey = {}; qCols = [];
+    filteredMonths().forEach(function(m, i){
+      var b = m.split('-'), mi = MONTH_NAME_TO_IDX[b[0]], yy = parseInt(b[1], 10);
+      var fy = mi >= 3 ? yy + 1 : yy, q = mi >= 3 ? Math.floor((mi - 3) / 3) + 1 : 4, k = q + '-' + fy;
+      if (!qByKey[k]) { qByKey[k] = { label:'Q' + q + ' FY' + fy, idxs:[], months:[] }; qCols.push(qByKey[k]); }
+      qByKey[k].idxs.push(i); qByKey[k].months.push(m);
+    });
+    var fold = function(arr){ return qCols.map(function(g){ return sum(g.idxs.map(function(i){ return arr[i] || 0; })); }); };
+    cap.forEach(function(c){
+      c.gp = fold(c.gp); c.tgt = fold(c.tgt);
+      if (c.drillCells) c.drillCells = [c.drillCells[0]].concat(qCols.map(function(g){
+        var a = g.months[0], z = g.months[g.months.length - 1];
+        return { entity:c.drillCells[0].entity, col: a === z ? a : 'RANGE:' + a + ':' + z };
+      }));
+    });
+  }
+  // Targets set on the Incentive Targets tab replace the Sales Performance ones (Incentive only)
+  if (qCols) _incApplyTargets(cap, qCols.map(function(g){ return _incFyQ(g.label); }));
+  var reps = cap.filter(function(c){ return c.isRep && !c.isBranch; });
+  if (!reps.length) return emptyBox('No sales reps', 'No sales reps match the current filters.');
+
+  // Column headers — same as Sales Performance
+  var isY = state.reportView === 'Yearly', isQ = state.reportView === 'Quarterly';
+  var groups = isY ? yearGroups() : isQ ? quarterGroups() : null;
+  var heads = qCols ? qCols.map(function(g){ var a = g.months[0], z = g.months[g.months.length - 1]; return { top:g.label, sub: a === z ? a : a + ' – ' + z }; })
+    : groups ? groups.map(function(g){ return { top:g.label, sub:g.range || '' }; })
+    : filteredMonths().map(colDisplayLabel).map(function(l){ var p = String(l).split('||'); return { top:p[0], sub:p[1] || '' }; });
+  nCols = reps[0].gp.length;
+
+  // One pass over the shipment rows: Core GP (SEA EXPORT / SEA IMPORT) and GP removed for each INC_RM reason,
+  // per rep (display name), per zone and for the Grand Total. Cross = total − Core.
+  var colOf = {};
+  if (state.reportView === 'Weekly') filteredMonths().forEach(function(k, i){ colOf[k] = i; });
+  else if (groups) groups.forEach(function(g, i){ g.idxs.forEach(function(mi){ colOf[months26[mi]] = i; }); });
+  else if (qCols) qCols.forEach(function(g, i){ g.months.forEach(function(m){ colOf[m] = i; }); });
+  else filteredMonths().forEach(function(m, i){ colOf[m] = i; });
+  var lobF = state.filterLobs && state.filterLobs.length ? state.filterLobs : null;
+  var fz = state.filterZones && state.filterZones.length ? state.filterZones : null;
+  var fr = state.filterReps && state.filterReps.length ? state.filterReps.map(function(x){ return normalizeName(x); }) : null;
+  var rls = _getRLSReps().map(function(n){ return normalizeName(n); });
+  function bump(A, ci, g, isCore, why, row){
+    var uk = _incUnitOf(row.lob);
+    if (uk) {   // Air / Tank: GP (for eligibility), units (kgs / TEUs), units removed per reason
+      var X = A.units[uk], q = INC_UNIT_PARTS[uk].qty(row);
+      X.gp[ci] += g; X.q[ci] += q;
+      if (why) { X.rm[why][ci] += q; X.ship[why]++; }
+    }
+    if (isCore) A.core[ci] += g;
+    if (why) { var R = A.rm[why]; R.all[ci] += g; R.ship++; if (isCore) { R.core[ci] += g; R.shipCore++; } }
+  }
+  var byRep = {}, byZone = {}, gAgg = newAgg();
+  allDrillRows.forEach(function(row){
+    if (lobF && lobF.indexOf(row.lob) === -1) return;
+    var ci = colOf[state.reportView === 'Weekly' ? row._wk : row._ml];
+    if (ci === undefined) return;
+    var g = row.g || 0, isCore = _incIsCore(row.lob);
+    var why = _incRmReason(row);
+    if (row._dn) bump(byRep[row._dn] || (byRep[row._dn] = newAgg()), ci, g, isCore, why, row);
+    if (fz && fz.indexOf(row._zone || 'Cross Sales') === -1) return;
+    if (fr && (!row._sp || fr.indexOf(row._sp) === -1)) return;
+    if (rls.length && rls.indexOf(row._sp) === -1 && rls.indexOf(normalizeName(row._sp)) === -1) return;
+    bump(gAgg, ci, g, isCore, why, row);
+    var zk = row._zone || 'Cross Sales';
+    bump(byZone[zk] || (byZone[zk] = newAgg()), ci, g, isCore, why, row);
+  });
+  reps.forEach(function(r){ withAgg(r, byRep[r.name]); });
+  return { reps:reps, zones:cap.filter(function(c){ return c.isZone; }), byZone:byZone, heads:heads, groups:groups, nCols:nCols };
+  })();
+  if (typeof B === 'string' || window._incCollect) return B;
+  // Step 2: the calculation and the table
+  var reps = B.reps, byZone = B.byZone, heads = B.heads, groups = B.groups; nCols = B.nCols;
+  // A zonal manager's own sales-rep row is left out (INC_ZM_SELF): paid only as ZM; the zone's GP still includes it
+  reps = reps.filter(function(r){ return !_incIsZmSelf(r.name); });
+
+  function pct(gp, tgt){ return tgt > 0 ? Math.round(gp / tgt * 100) : null; }
+  function fee(gp){ return Math.max(0, gp) * INC_MGMT_FEE_PCT; }
+  function minus(a, b){ return a.map(function(v, i){ return v - (b[i] || 0); }); }
+  // Step 1: GP% = the part's GP ÷ GP Target (nothing taken off yet). Only where that is at least INC_MIN_ACHV
+  // (as displayed) do the next steps apply: the GP of jobs with FL not done, payment not received, or paid
+  // after 90 days is taken off, and fees and amount are worked out on what is left. The same rule for a rep,
+  // a zone and the Grand Total; the Grand Total column uses the whole period.
+  function calc(e){
+    if (e._calc) return e._calc;
+    // Core and Cross are worked out on their own: each part's GP ÷ GP Target decides that part's
+    // eligibility, deductions, fees and amount.
+    function part(isCore){
+      var gp = isCore ? e.coreGp : minus(e.gp, e.coreGp);
+      var ach = gp.map(function(g, i){ return pct(g, e.tgt[i]); }), achT = pct(sum(gp), sum(e.tgt));
+      function yn(a){ return e.noTarget || a === null ? null : a >= INC_MIN_ACHV; }
+      var okC = ach.map(function(a){ return yn(a) === true; }), okT = yn(achT) === true;
+      function gate(arr){ return arr.map(function(v, i){ return okC[i] ? v : null; }); }
+      function gateT(arr){ return okT ? sum(arr) : null; }
+      var all = gp.map(function(){ return 0; }), rm = {}, rmT = {}, ships = {}, shipsAll = 0;
+      INC_RM.forEach(function(r){
+        var R = e.rm[r.k], v = isCore ? R.core : minus(R.all, R.core);
+        all = all.map(function(x, i){ return x + (v[i] || 0); });
+        rm[r.k] = gate(v); rmT[r.k] = gateT(v);
+        ships[r.k] = isCore ? R.shipCore : R.ship - R.shipCore; shipsAll += ships[r.k];
+      });
+      var net = minus(gp, all), N = sum(net);
+      // Zonal managers (user 26-Nov-2026): no management fees on the zone's GP
+      var noFee = !!e.isZone && _incSurplusOn();
+      function feeOf(g){ return noFee ? 0 : fee(g); }
+      // Rate per period (only where eligible), and the incentive on Final GP (nothing on a negative Final GP)
+      var level = e.isZone ? 'zm' : e.isGrand ? null : 'sales';
+      var rate = gp.map(function(g, i){ return okC[i] && level ? _incRate(level, g, e.tgt[i]) : null; });
+      var rateT = okT && level ? _incRate(level, sum(gp), sum(e.tgt)) : null;
+      function incOf(g, r){ return r === null ? null : Math.max(0, g - feeOf(g)) * r / 100; }
+      // Sales reps, surplus rule (see INC_SURPLUS_BAR): the rate applies to Final GP − the bar, never below 0
+      var sur = level === 'sales' && _incSurplusOn();
+      function barOf(g, t){ return t > 0 ? (g / t >= 1 ? INC_SURPLUS_BAR.t2 : INC_SURPLUS_BAR.t1) * t : null; }
+      function surOf(n, g, t){ var b = barOf(g, t); return b === null ? null : n - feeOf(n) - b; }
+      var surC = sur ? net.map(function(g, i){ return okC[i] ? surOf(g, gp[i], e.tgt[i]) : null; }) : null;
+      var surT = sur && okT ? surOf(N, sum(gp), sum(e.tgt)) : null;
+      function payOf(s, r){ return r === null || s === null ? null : Math.max(0, s) * r / 100; }
+      return {
+        rate: rate, rateT: rateT, surplus: sur, noFee: noFee,
+        sur: surC, surT: surT,
+        bar: sur ? gp.map(function(g, i){ return okC[i] ? barOf(g, e.tgt[i]) : null; }) : null, barT: sur && okT ? barOf(sum(gp), sum(e.tgt)) : null,
+        // which bar applies (75 or 100, % of Target GP), per column and for the total
+        barPct: sur ? gp.map(function(g, i){ return okC[i] && e.tgt[i] > 0 ? (g / e.tgt[i] >= 1 ? 100 : 75) : null; }) : null,
+        barPctT: sur && okT && sum(e.tgt) > 0 ? (sum(gp) / sum(e.tgt) >= 1 ? 100 : 75) : null,
+        inc: net.map(function(g, i){ return okC[i] ? (sur ? payOf(surC[i], rate[i]) : incOf(g, rate[i])) : null; }), incT: okT ? (sur ? payOf(surT, rateT) : incOf(N, rateT)) : null,
+        gp: gp, ach: ach, achT: achT, elig: ach.map(yn), eligT: yn(achT),
+        rm: rm, rmT: rmT, ships: ships, all: gate(all), allT: gateT(all), shipsAll: shipsAll,
+        net: gate(net), netT: gateT(net),
+        fee: net.map(function(g, i){ return okC[i] ? feeOf(g) : null; }), feeT: okT ? feeOf(N) : null,
+        amt: net.map(function(g, i){ return okC[i] ? g - feeOf(g) : null; }), amtT: okT ? N - feeOf(N) : null
+      };
+    }
+    // Cross Sales - Air / - Tank (INC_UNIT_PARTS): eligibility on that part's GP ÷ GP Target, then units, not GP
+    function unitPart(k){
+      var U = INC_UNIT_PARTS[k], Z = e.gp.map(function(){ return 0; }), A = (e.units || {})[k] || {};
+      var gp = A.gp || Z, qty = A.q || Z;
+      // Eligible on the Core GP% (Core GP ÷ Target GP, as on the Core view) at least INC_UNIT_MIN_ACHV (user, 2-Dec-2026)
+      var cg = e.coreGp || Z;
+      var ach = cg.map(function(g, i){ return pct(g, e.tgt[i]); }), achT = pct(sum(cg), sum(e.tgt));
+      // Cross Sales is paid to sales reps only (user, 8-Dec-2026): a zone (zonal manager) is never eligible here
+      var zmNone = !!e.isZone;
+      function yn(a){ return zmNone || e.noTarget || a === null ? null : a >= INC_UNIT_MIN_ACHV; }
+      var okC = ach.map(function(a){ return yn(a) === true; }), okT = yn(achT) === true;
+      function gate(arr){ return arr.map(function(v, i){ return okC[i] ? v : null; }); }
+      function gateT(arr){ return okT ? sum(arr) : null; }
+      var all = Z.slice(), rm = {}, rmT = {}, ships = {}, shipsAll = 0;
+      INC_RM.forEach(function(r){
+        var v = (A.rm && A.rm[r.k]) || Z;
+        all = all.map(function(x, i){ return x + (v[i] || 0); });
+        rm[r.k] = gate(v); rmT[r.k] = gateT(v);
+        ships[r.k] = (A.ship && A.ship[r.k]) || 0; shipsAll += ships[r.k];
+      });
+      var net = minus(qty, all), N = sum(net), level = !e.isGrand && !zmNone;
+      var rate = gp.map(function(g, i){ return okC[i] && level ? U.per : null; }), rateT = okT && level ? U.per : null;
+      return {
+        unit: U, unitKey: k, minAchv: INC_UNIT_MIN_ACHV, noFee: true, rate: rate, rateT: rateT, zmNone: zmNone,
+        qty: gate(qty), qtyT: gateT(qty),
+        inc: net.map(function(n, i){ return rate[i] == null ? null : Math.max(0, n) * rate[i]; }), incT: rateT == null ? null : Math.max(0, N) * rateT,
+        gp: gp, ach: ach, achT: achT, elig: ach.map(yn), eligT: yn(achT),
+        rm: rm, rmT: rmT, ships: ships, all: gate(all), allT: gateT(all), shipsAll: shipsAll,
+        net: gate(net), netT: gateT(net), fee: Z.map(function(){ return null; }), feeT: null,
+        amt: gate(net), amtT: gateT(net)
+      };
+    }
+    var U = _incUnitOn();
+    return (e._calc = { core: part(true), cross: U ? unitPart('cross') : part(false), tank: U ? unitPart('tank') : null });
+  }
+  function particulars(ent){
+    var c = calc(ent), tgt = ent.tgt, T = sum(tgt);
+    var gk = (ent.isGrand ? 'G:' : ent.isZone ? 'Z:' : 'R:') + ent.name;
+    var none = ent.gp.map(function(){ return null; });
+    function ships(n){ return n ? n + ' job' + (n === 1 ? '' : 's') : ''; }
+    // Same layout as the incentive sheet. Only the part picked with the Core / Cross switch, worked out on its
+    // own GP (Eligibility and GP% included). Not eligible → everything below GP% shows "–".
+    var part = c[state.incPart] ? state.incPart : 'core', P = c[part];
+    var noT = ent.noTarget, open = state.incGpOpen || {};
+    var eOpen = !!open['E:' + gk], aOpen = !!open['A:' + gk]; // drill-downs, closed until clicked
+    var rows = [{ label:'Eligibility', type:noT ? 'na' : 'yn', bold:true, shade:true, color:'#1E3A66', vals:P.elig, total:P.eligT, toggle:'E:' + gk, open:eOpen }];
+    if (eOpen) rows.push(
+      { label:'GP Achieved', sub:true, type:'cur', color:'#15233B', vals:P.gp, total:sum(P.gp), drill:ent.drillCells, part:part },
+      { label:'Target GP', sub:true, type:noT ? 'na' : 'cur', color:'#64748B', vals:tgt, total:T },
+      { label:'GP%', sub:true, type:noT ? 'na' : 'pct', vals:P.ach, total:P.achT });
+    if (P.unit) {
+      // Cross Sales - Air / - Tank: units (kgs / TEUs) instead of GP. Eligibility is the Core GP% (at least 50%),
+      // then that part's GP Achieved.
+      var Un = P.unit, dp = 'unit:' + P.unitKey;
+      if (eOpen) rows.splice(1, 3,
+        { label:'Core GP%', sub:true, type:noT ? 'na' : 'pct', vals:P.ach, total:P.achT, minA:INC_UNIT_MIN_ACHV },
+        { label:Un.short + ' GP Achieved', sub:true, type:'cur', color:'#15233B', vals:P.gp, total:sum(P.gp), drill:ent.drillCells, part:dp });
+      rows.push({ label:'Final ' + Un.units.charAt(0).toUpperCase() + Un.units.slice(1) + ' after Deductions', type:'qty', unit:Un.unit, color:'#0B7A4B', bold:true, primary:true, shade:true, vals:P.amt, total:P.amtT, toggle:'A:' + gk, open:aOpen });
+      if (aOpen) rows = rows.concat([
+        { label:Un.qtyLabel, sub:true, type:'qty', unit:Un.unit, color:'#15233B', vals:P.qty, total:P.qtyT, drill:ent.drillCells, part:dp }
+      ], INC_RM.map(function(r){
+        return { label:r.label, sub:true, ded:true, type:'qty', unit:Un.unit, color:'#475569', vals:P.rm[r.k], total:P.rmT[r.k], drill:ent.drillCells, rm:r.k, part:dp, note:ships(P.ships[r.k]) };
+      }));
+      rows.push({ label:'Total Incentive', type:'inc', unit:Un.unit, minA:INC_UNIT_MIN_ACHV, bold:true, primary:true, shade:true, color:'#6B3FA0', vals:P.inc, total:P.incT, rates:P.rate, rateT:P.rateT,
+        isZone:!!ent.isZone, ach:P.ach, noTgt:!!noT, zmNone:!!P.zmNone });
+      return rows;
+    }
+    // Sales reps (surplus rule): the bar is one of the deductions, so Final GP after Deductions is already after it
+    // (= the surplus the rate is paid on). Bar label: the % that applies, 75% when not eligible, both only if the
+    // quarters differ.
+    var bp = P.surplus ? (P.barPct || []).concat([P.barPctT]).filter(function(v){ return v != null; }) : [];
+    var bpL = !bp.length ? '75%' : bp.every(function(v){ return v === bp[0]; }) ? bp[0] + '%' : '75% / 100%';
+    rows.push({ label:'Final GP after Deductions', type:'cur', color:'#0B7A4B', bold:true, primary:true, shade:true, vals:P.surplus ? P.sur : P.amt, total:P.surplus ? P.surT : P.amtT, toggle:'A:' + gk, open:aOpen });
+    if (aOpen) rows = rows.concat(INC_RM.map(function(r){
+      return { label:r.label, sub:true, ded:true, type:'cur', color:'#475569', vals:P.rm[r.k], total:P.rmT[r.k], drill:ent.drillCells, rm:r.k, part:part, note:ships(P.ships[r.k]) };
+    }), P.noFee ? [] : [
+      { label:'Management Fees (15%)', sub:true, ded:true, type:'cur', color:'#475569', vals:P.fee, total:P.feeT }
+    ], P.surplus ? [
+      { label:'Bar ('+bpL+' of Target GP)', sub:true, ded:true, type:'cur', color:'#475569', vals:P.bar, total:P.barT }
+    ] : []);
+    rows.push({ label:'Total Incentive', type:'inc', bold:true, primary:true, shade:true, color:'#6B3FA0', vals:P.inc, total:P.incT, rates:P.rate, rateT:P.rateT,
+      // Each amount says why: this person's GP% and the rate it gives (rate table above the table)
+      isZone:!!ent.isZone, ach:P.ach, noTgt:!!noT });
+    return rows;
+  }
+  function fmtVal(v, p, r, a){
+    if (p.type === 'inc' && p.zmNone) return { t:'<span style="font-size:10.5px;font-weight:600;color:#A0AEC0;">Sales reps only</span>', c:'#A0AEC0', dash:true };
+    // Total Incentive, not eligible: say why instead of a bare dash
+    if (p.type === 'inc' && (v === null || v === undefined) && a != null && !p.noTgt)
+      return { t:'<span style="font-size:10.5px;font-weight:600;color:#A0AEC0;">'+a+'% '+(p.unit ? 'Core GP%' : 'GP')+' · below '+(p.minA || 75)+'%</span>', c:'#A0AEC0', dash:true };
+    if (p.type === 'na' || v === null || v === undefined) return { t:'–', c:'#CBD3DF', dash:true };
+    // Total Incentive: this person's GP% → the rate it gives, then the amount
+    if (p.type === 'inc') {
+      var why = r == null ? '' : (a != null ? a + '% GP → ' : '') + (p.unit ? '₹' + r.toLocaleString('en-IN') + '/' + p.unit : r + '%');
+      return { t:(r != null ? '<span style="font-size:10.5px;font-weight:600;color:#8E7BB5;">'+why+' · </span>' : '')+fmtCur(v), c:'#6B3FA0' };
+    }
+    if (p.type === 'yn') return v ? { t:'✓ Yes', c:'#15875A' } : { t:'✕ No', c:'#C2410C' };
+    var F = p.type === 'qty' ? function(x){ return _incFmtUnit(x, p.unit); } : fmtCur;
+    if (p.ded) return { t:v > 0 ? '−' + F(v) : v < 0 ? '+' + F(-v) : F(0), c:v < 0 ? '#15875A' : '#475569' };
+    if (p.type === 'pct') return { t:v+'%', c: v >= 100 ? '#15875A' : v >= (p.minA || 75) ? '#A8720E' : '#DC2626' };
+    if (p.type === 'qty') return { t:_incFmtUnit(v, p.unit), c: v < 0 ? '#DC2626' : (p.color || '#15233B') };
+    return { t:fmtCur(v), c: v < 0 ? '#DC2626' : (p.color || '#15233B') };
+  }
+
+  var BORDER = '#D5DCE6', BORDER_STRONG = '#B0BAC8';
+  var NAME_W = 210, PART_W = 300, FY_LEFT = NAME_W + PART_W;
+  var thBase = 'padding:7px 10px;font-size:10px;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;border-bottom:2px solid '+BORDER_STRONG+';white-space:nowrap;';
+  var head = '<tr>'
+    + '<th style="position:sticky;left:0;z-index:3;background:#F0F4FA;text-align:left;color:#475569;'+thBase+'box-shadow:inset -1.5px 0 0 '+BORDER_STRONG+';width:'+NAME_W+'px;min-width:'+NAME_W+'px;">Sales Rep</th>'
+    + '<th style="position:sticky;left:'+NAME_W+'px;z-index:3;background:#F0F4FA;text-align:left;color:#475569;'+thBase+'box-shadow:inset -2px 0 0 '+BORDER_STRONG+';">Particulars'
+        +'</th>'
+    + heads.map(function(h){
+        return '<th style="text-align:right;background:'+(groups ? '#FCF3DA' : '#F0F4FA')+';color:#475569;'+thBase+'border-right:1px solid '+BORDER+';">'
+          +'<div style="font-size:11px;font-weight:800;color:'+(groups ? '#A8720E' : '#0D2B5E')+';">'+esc(h.top)+'</div>'
+          +(h.sub ? '<div style="font-size:9px;font-weight:500;color:#8B97A8;margin-top:1px;text-transform:none;letter-spacing:0;">'+esc(h.sub)+'</div>' : '')
+          +(h.note ? '<div style="font-size:9px;font-weight:600;color:#A8720E;margin-top:1px;text-transform:none;letter-spacing:0;">'+esc(h.note)+'</div>' : '')
+        +'</th>';
+      }).join('')
+    + '</tr>';
+
+  function fmtMonthYear(d){ var dt = new Date(d); return isNaN(dt) ? null : dt.toLocaleDateString('en-GB', { month:'short', year:'numeric' }); }
+  function block(ent){
+    // Hierarchy: Grand Total and zones are tinted section bands; reps are white, indented under their zone
+    var rowBg = ent.isGrand ? '#EAF0FA' : ent.isZone ? '#F3F6FC' : '#FFFFFF';
+    var shadeBg = ent.isGrand ? '#E1E9F6' : ent.isZone ? '#E9EFF9' : '#F6F8FB';   // group rows (Eligibility / Final GP / Total Incentive)
+    var totBg = '#FBF6E7';
+    var parts = particulars(ent);
+    var mid = Math.floor((parts.length - 1) / 2);
+    var avatar = ent.isZone
+      ? '<div style="width:28px;height:28px;border-radius:8px;background:'+(ent.avatarBg || BRAND_A1)+';color:#fff;font-size:10px;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:0 2px 5px rgba(0,0,0,0.15);">'+esc(ent.initials || '')+'</div>'
+      : ent.isGrand
+      ? '<div style="width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,#3B5BA5,#0D2B5E);color:#fff;font-size:10px;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:0 2px 6px rgba(13,43,94,0.25);">GT</div>'
+      : '<div style="width:24px;height:24px;border-radius:50%;background:'+(ent.avatarBg || BRAND_A1)+';color:#fff;font-size:9px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:0 1px 3px rgba(0,0,0,0.1);">'+esc(ent.initials || initials(ent.name))+'</div>';
+    var doj = ent.joinDate ? fmtMonthYear(ent.joinDate) : null, doe = ent.exitDate ? fmtMonthYear(ent.exitDate) : null;
+    var zoneLabel = '';
+    if (ent.isZone) {
+      var zp = ent.name === 'Cross Sales' ? [null, 'Cross Sales', ''] : (/^(\S+)\s*(.*)$/.exec(ent.name) || [null, ent.name, '']);
+      var zReg = ent.name === 'Cross Sales' ? 'Cross Sales' : (window._zoneRegionMap && window._zoneRegionMap[ent.name] ? window._zoneRegionMap[ent.name] : '');
+      var zOpen = !!(state.incZoneOpen && state.incZoneOpen[ent.name]);
+      zoneLabel = '<div style="min-width:0;flex:1;display:flex;flex-direction:column;gap:2px;">'
+          +'<div style="display:flex;align-items:center;gap:6px;">'
+            +'<span style="font-size:8px;font-weight:800;letter-spacing:0.1em;color:#5678C2;text-transform:uppercase;">ZONE</span>'
+            +'<span style="font-size:13px;font-weight:800;color:#0D2B5E;letter-spacing:-0.01em;">'+esc(zp[1])+'</span>'
+            +(zReg ? '<span style="font-size:8px;font-weight:700;color:#FFFFFF;background:#0D7C6B;border-radius:4px;padding:1px 6px;text-transform:uppercase;">'+esc(zReg)+'</span>' : '')
+          +'</div>'
+          +(zp[2] ? '<div style="font-size:10.5px;font-weight:500;color:#5B6678;line-height:1.3;white-space:normal;word-break:break-word;">'+esc(zp[2])+'</div>' : '')
+          +'<div style="font-size:9.5px;font-weight:600;color:#8A9AB5;">'+ent.repCount+' rep'+(ent.repCount === 1 ? '' : 's')+'</div>'
+        +'</div>'
+        +'<div style="width:18px;height:18px;border-radius:5px;background:linear-gradient(135deg,'+BRAND_A1+','+BRAND_A2+');display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:0 1px 3px rgba(30,58,102,0.3);">'
+          +'<svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">'+(zOpen ? '<polyline points="6 9 12 15 18 9"/>' : '<polyline points="9 6 15 12 9 18"/>')+'</svg></div>';
+    }
+    var label = ent.isZone ? zoneLabel
+      : ent.isGrand
+      ? '<div style="font-size:12px;font-weight:800;color:#0D2B5E;">Grand Total <span style="font-weight:600;color:#6B82A0;font-size:10px;">· '+reps.length+' reps</span></div>'
+      : '<div style="min-width:0;flex:1;display:flex;flex-direction:column;gap:1px;">'
+          +'<div style="font-size:12px;font-weight:700;color:#14213D;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="'+esc(ent.name)+'">'+esc(ent.name)+'</div>'
+          +(doj || doe ? '<div style="font-size:9px;font-weight:500;white-space:nowrap;">'+(doj ? '<span style="color:#10875A;">DOJ: '+esc(doj)+'</span>' : '')+(doj && doe ? ' <span style="color:#CBD5E1;">·</span> ' : '')+(doe ? '<span style="color:#DC2626;">DOE: '+esc(doe)+'</span>' : '')+'</div>' : '')
+        +'</div>';
+    var accent = ent.isGrand ? 'box-shadow:inset 3px 0 0 #0D2B5E, inset -1.5px 0 0 '+BORDER_STRONG+';'
+      : ent.isZone ? 'box-shadow:inset 3px 0 0 '+BRAND_A1+', inset -1.5px 0 0 '+BORDER_STRONG+';'
+      : 'box-shadow:inset -1.5px 0 0 '+BORDER_STRONG+';';
+    var zoneClick = ent.isZone ? ' data-zone="'+esc(ent.name)+'" onclick="incToggleZone(this.getAttribute(\'data-zone\'))"' : '';
+    // No spacer between blocks: each zone starts with its thicker top border (user, 19-Nov-2026)
+    var gap = '';
+    return gap + parts.map(function(p, pi){
+      var topBorder = pi === 0 ? ((ent.isGrand || ent.isZone) ? 'border-top:2px solid #8FA3C4;' : 'border-top:1.5px solid #B8C4D6;') : (p.bold ? 'border-top:1px solid #DDE3EC;' : 'border-top:1px solid #F1F3F7;');
+      // One name cell for the whole block (rowspan), centred, so it never makes a single row taller
+      var nameCell = pi > 0 ? '' : '<td rowspan="'+parts.length+'"'+zoneClick+' style="'+(ent.isZone ? 'cursor:pointer;' : '')+'position:sticky;left:0;z-index:2;vertical-align:middle;background:'+rowBg+';padding:6px 8px 6px '+(ent.isZone || ent.isGrand ? 12 : 22)+'px;width:'+NAME_W+'px;min-width:'+NAME_W+'px;max-width:'+NAME_W+'px;'+topBorder+accent+'">'
+        + '<div style="display:flex;align-items:center;gap:8px;min-width:0;">'+avatar+label+'</div></td>';
+      var bg = p.shade ? shadeBg : rowBg;
+      var partAttrs = p.toggle ? ' data-gk="'+esc(p.toggle)+'" onclick="incToggleGp(this.getAttribute(\'data-gk\'))"' : '';
+      // Group rows: bold, upright, coloured; their sub rows: smaller grey labels indented under them
+      var partCell = '<td'+partAttrs+' style="'+(p.toggle ? 'cursor:pointer;' : '')+'position:sticky;left:'+NAME_W+'px;z-index:2;background:'+bg+';padding:'+(p.bold ? '7px' : '5px')+' 10px '+(p.bold ? '7px' : '5px')+' '+(p.sub ? 30 : 10)+'px;box-sizing:border-box;white-space:normal;line-height:1.35;font-size:'+(p.bold ? 12 : 11)+'px;font-weight:'+(p.bold ? 700 : 500)+';color:'+(p.bold ? (p.color || '#14213D') : p.ded ? '#64748B' : '#3F4B5E')+';'+(p.sub ? 'box-shadow:inset 18px 0 0 '+bg+', inset 19.5px 0 0 #D5DCE6, inset -2px 0 0 '+BORDER_STRONG+';' : 'box-shadow:inset -2px 0 0 '+BORDER_STRONG+';')+'">'+(p.toggle ? '<span style="display:inline-block;width:14px;font-size:9px;color:'+(p.color || '#374151')+';">'+(p.open ? '▼' : '▶')+'</span>' : '')
+        +esc(p.label)+(p.note ? ' <span style="font-size:9.5px;font-weight:600;color:#94A3B8;">· '+esc(p.note)+'</span>' : '')+'</td>';
+      var cell = 'text-align:right;padding:'+(p.bold ? '7px' : '5px')+' 10px;font-family:\'DM Mono\',monospace;font-size:'+(p.primary ? 12 : 11)+'px;white-space:nowrap;';
+      function drillAttrs(v, f, ci){
+        if (!p.drill || !p.drill[ci] || !v || f.t === '–') return '';
+        var c = p.drill[ci];
+        return ' class="dcell" onclick="incDrill(this)" data-entity="'+esc(c.entity)+'" data-col="'+esc(c.col)+'" data-val="'+esc(f.t)+'"'+(c.q ? ' data-q="'+esc(c.q)+'"' : '')+(p.rm ? ' data-rm="'+p.rm+'"' : '')+(p.part ? ' data-part="'+p.part+'"' : '');
+      }
+      var tot = fmtVal(p.total, p, p.rateT);
+      function wt(f){ return f.dash ? 400 : p.primary ? 800 : p.bold ? 700 : p.ded ? 500 : 600; }
+      var fyCell = '<td'+drillAttrs(p.total, tot, 0)+' style="position:sticky;left:'+FY_LEFT+'px;z-index:2;'+cell+'background:'+(p.shade ? '#F5EDD3' : totBg)+';font-weight:'+wt(tot)+';color:'+tot.c+';box-shadow:inset 2px 0 0 '+BORDER_STRONG+', inset -2px 0 0 #D9B45C;">'+tot.t+'</td>';
+      var mCells = p.vals.map(function(v, vi){
+        var f = B.blank && B.blank[vi] ? { t:'–', c:'#CBD3DF', dash:true } : fmtVal(v, p, p.rates ? p.rates[vi] : null, p.ach ? p.ach[vi] : null);   // quarter not paid yet
+        return '<td'+drillAttrs(v, f, vi + 1)+' style="'+cell+'background:'+bg+';border-right:1px solid '+BORDER+';font-weight:'+wt(f)+';color:'+f.c+';">'+f.t+'</td>';
+      }).join('');
+      return '<tr style="background:'+bg+';'+topBorder+'">'+nameCell+partCell+mCells+'</tr>';   // no Grand Total column
+    }).join('');
+  }
+
+  var zones = B.zones;
+  window._incZoneNames = zones.map(function(z){ return z.name; }).filter(function(n){ return n !== 'Cross Sales'; });
+  var body = '';   // no Grand Total block; zones (or reps) only
+  var zEnts = [];
+  if (zones.length) {
+    zones.forEach(function(z){
+      var zReps = reps.filter(function(r){ return (r.zone || 'Cross Sales') === z.name; });
+      var zEnt = withAgg({ name:z.name, initials:z.initials, avatarBg:z.avatarBg, isZone:true, gp:z.gp, tgt:z.tgt, drillCells:z.drillCells,
+                      repCount:zReps.length, members:zReps }, byZone[z.name]);
+      zEnts.push(zEnt);
+      // The Cross Sales block (its zone row and its reps) isn't shown in the table (user, 1-Dec-2026); the Summary and
+      // the payout runs are unchanged
+      if (z.name === 'Cross Sales') return;
+      body += block(zEnt);
+      if (state.incZoneOpen && state.incZoneOpen[z.name]) body += zReps.map(block).join('');
+    });
+  } else {
+    body += reps.map(block).join('');
+  }
+  // The Summary tab reads these results; it never works the numbers out again
+  window._incModel = { reps:reps, zones:zEnts, calc:calc, heads:heads };
+  var allOpen = zones.length > 0 && zones.every(function(z){ return z.name === 'Cross Sales' || (state.incZoneOpen && state.incZoneOpen[z.name]); });
+  // How the incentive rate is decided: one small table, read across (GP% band) and down (who)
+  var rateCard = (function(){
+    var R = INC_RATES, td = 'padding:7px 18px;font-size:12px;border-top:1px solid #EEF1F6;text-align:center;';
+    function pc(v){ return '<b style="font-family:\'DM Mono\',monospace;font-size:13px;font-weight:800;color:#6B3FA0;">'+v+'%</b>'; }
+    var no = '<span style="color:#A0AEC0;font-weight:600;">Not eligible</span>';
+    return '<div role="dialog" aria-label="Incentive rates" style="position:absolute;right:0;top:calc(100% + 8px);z-index:30;width:max-content;white-space:nowrap;background:#FFFFFF;border:1px solid '+BORDER+';border-radius:12px;box-shadow:0 12px 32px rgba(13,43,94,0.18);overflow:hidden;">'
+      + '<button onclick="incRateInfo()" class="btnq" aria-label="Close" style="position:absolute;top:6px;right:8px;border:none;background:transparent;color:#8A9AB5;font-size:14px;cursor:pointer;">×</button>'
+      + '<table style="border-collapse:collapse;">'
+      + '<tr style="background:#F6F8FC;"><th style="padding:8px 18px 8px 18px;font-size:10.5px;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;color:#7A8AA3;text-align:left;">Incentive rate · GP achieved</th>'
+        + ['Below 75%', '75% – 99.99%', '100% or more'].map(function(h, i){ return '<th style="padding:8px '+(i === 2 ? 40 : 18)+'px 8px 18px;font-size:11px;font-weight:700;color:#1E3A66;text-align:center;white-space:nowrap;">'+h+'</th>'; }).join('') + '</tr>'
+      + '<tr><td style="'+td+'text-align:left;font-weight:700;color:#14213D;">Sales rep</td><td style="'+td+'">'+no+'</td><td style="'+td+'">'+pc(R.sales.t1)+'</td><td style="'+td+'">'+pc(R.sales.t2)+'</td></tr>'
+      + '<tr><td style="'+td+'text-align:left;font-weight:700;color:#14213D;">Zonal manager <span style="font-weight:500;color:#8A9AB5;">(on the zone\'s GP)</span></td><td style="'+td+'">'+no+'</td><td style="'+td+'">'+pc(R.zm.t1)+'</td><td style="'+td+'">'+pc(R.zm.t2)+'</td></tr>'
+      + (_incSurplusOn() ? '<tr><td colspan="4" style="'+td+'text-align:left;white-space:normal;max-width:520px;font-size:11.5px;color:#475569;">'
+          + '<b style="color:#14213D;">Sales rep:</b> the rate is paid on the <b>surplus</b> = Final GP after Deductions − 75% of Target GP (at 75–99.99%) or − 100% of Target GP (at 100%+). 0 or negative → no incentive. '
+          + '<b style="color:#14213D;">Zonal manager:</b> rate on the zone\'s Final GP after Deductions, with no management fees.</td></tr>' : '')
+      + (_incUnitOn() ? '<tr><td colspan="4" style="'+td+'text-align:left;white-space:normal;max-width:520px;font-size:11.5px;color:#475569;">'
+          + '<b style="color:#14213D;">Cross Sales - Air / - Tank, sales rep and zonal manager:</b> eligible at '+INC_UNIT_MIN_ACHV+'% or more (that part\'s GP ÷ Target GP). '
+          + 'Then ₹'+INC_UNIT_PARTS.cross.per+' per chargeable kg (Air) or ₹'+INC_UNIT_PARTS.tank.per.toLocaleString('en-IN')+' per TEU (Tank), after taking off the jobs with FL not done, O/S amount or paid late. No management fees.</td></tr>' : '')
+      + '</table></div>';
+  })();
+  return '<div style="padding:20px 24px 32px;">'
+    +'<div style="background:#FFFFFF;border:1px solid '+BORDER+';border-radius:12px;box-shadow:0 2px 6px rgba(20,35,59,0.08);width:100%;box-sizing:border-box;">'
+      +'<div style="display:flex;align-items:center;gap:10px;padding:12px 18px;border-bottom:1px solid '+BORDER+';flex-wrap:wrap;border-radius:12px 12px 0 0;">'
+        +'<span style="font-size:13px;font-weight:800;color:#0D2B5E;letter-spacing:-0.01em;">Incentive</span>'
+        +(window._incYearSel || '')
+        +(window._incPay && window._incPay.text
+          ? '<span style="font-size:11px;color:#2C4E82;font-weight:700;background:#EEF3FC;border-radius:999px;padding:3px 10px;border:1px solid #D3DFF3;" title="A quarter\'s incentive is paid two quarters later">'+esc(window._incPay.text)+'</span>'
+          : window._incPay
+          ? '<span style="font-size:11px;color:#2C4E82;font-weight:700;background:#EEF3FC;border-radius:999px;padding:3px 10px;border:1px solid #D3DFF3;" title="Paid in '+esc(window._incPay.payLabel)+' · '+esc(window._incPay.months[0])+' – '+esc(window._incPay.months[2])+'">for '+esc(window._incPay.label)+'</span>'
+          : '<span style="font-size:11px;color:#9AAFC8;font-weight:600;background:#F4F7FC;border-radius:999px;padding:3px 10px;border:1px solid #E3EAF3;">'+(foldQ ? 'Quarterly' : state.reportView)+' · '+state.currency+'</span>')
+        +(window._incPay ? _incLockBadge(window._incPay.key) : '')
+        +(function(){
+          var cur = _incParts().indexOf(state.incPart) > -1 ? state.incPart : 'core', U = _incUnitOn() && INC_UNIT_PARTS[cur];
+          function seg(k, label, hint){
+            var on = cur === k;
+            return '<button onclick="incSetPart(\''+k+'\')" class="btnq" role="radio" aria-checked="'+on+'" title="'+hint+'" style="border:none;border-radius:999px;padding:5px 14px;font-size:11px;font-weight:700;cursor:pointer;'
+              +(on ? 'background:linear-gradient(135deg,'+BRAND_A1+','+BRAND_A2+');color:#FFFFFF;box-shadow:0 1px 3px rgba(30,58,102,0.3);' : 'background:transparent;color:#1E3A66;')+'">'+label+'</button>';
+          }
+          return '<div role="radiogroup" aria-label="Core or Cross" style="display:inline-flex;gap:2px;padding:2px;background:#F4F7FC;border:1.5px solid #D8E1F0;border-radius:999px;">'
+            + seg('core', 'Core', 'SEA EXPORT and SEA IMPORT')
+            + (_incUnitOn() ? seg('cross', INC_UNIT_PARTS.cross.label, 'AIR EXPORT and AIR IMPORT') + seg('tank', INC_UNIT_PARTS.tank.label, 'ISOTANK EXPORT and ISOTANK IMPORT') : seg('cross', 'Cross', 'Every other LOB')) + '</div>'
+            + '<span style="font-size:11px;color:#6B82A0;font-weight:600;">'+(U ? U.label + ': ' + U.lobs + ' · ' + INC_UNIT_MIN_ACHV + '% Core GP% to qualify · ₹' + U.per.toLocaleString('en-IN') + ' per ' + U.unit
+              : cur === 'cross' ? 'Cross: every LOB except Sea Export / Sea Import' : 'Core: Sea Export + Sea Import')+'</span>';
+        })()
+        +(zones.length ? '<button onclick="incToggleAllZones('+(allOpen ? 'false' : 'true')+')" class="btnq" style="display:flex;align-items:center;gap:5px;background:#F4F7FC;border:1.5px solid #D8E1F0;border-radius:999px;padding:5px 12px;font-size:11px;font-weight:700;color:#1E3A66;cursor:pointer;">'+(allOpen ? 'Collapse All' : 'Expand All')+'</button>' : '')
+        +'<span style="font-size:11px;color:#6B82A0;font-weight:600;">'+zones.filter(function(z){ return z.name !== 'Cross Sales'; }).length+' zones · '+reps.filter(function(r){ return !zones.length || (r.zone || 'Cross Sales') !== 'Cross Sales'; }).length+' sales reps</span>'
+        // ⓘ at the end of the row: opens the incentive rate table
+        +'<span style="flex:1;"></span>'
+        +'<span style="position:relative;display:inline-flex;">'
+          +'<button onclick="incRateInfo()" class="btnq" aria-label="How the incentive rate is decided" aria-expanded="'+!!state.incRateOpen+'" title="How the incentive rate is decided" style="width:26px;height:26px;border-radius:50%;border:1.5px solid '+(state.incRateOpen ? BRAND_A1 : '#D8E1F0')+';background:'+(state.incRateOpen ? '#EEF3FC' : '#FFFFFF')+';color:#2C4E82;font-family:Georgia,serif;font-style:italic;font-weight:700;font-size:13px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;">i</button>'
+          +(state.incRateOpen ? rateCard : '')
+        +'</span>'
+        +(incOutMeta && !incOutMeta.paidDocs ? '<span style="font-size:11px;color:#A8720E;font-weight:700;">· Paid 30+ days overdue: no paid invoices in ar_outstanding yet. The AR sync that ran'+(incOutMeta.pushedAt ? ' (last push '+esc(new Date(incOutMeta.pushedAt).toLocaleString('en-GB', { day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit' }))+')' : '')+' is an old copy: paste apps-script/arSync.gs into the Apps Script project and run it</span>' : '')
+        +(incOutMeta && !incOutMeta.docsWithRef ? '<span style="font-size:11px;color:#B83A2B;font-weight:700;">· No Ref No (refNo) found in ar_outstanding'+(incOutMeta.fields ? ' (fields: '+esc(incOutMeta.fields.join(', '))+')' : '')+'</span>' : '')
+      +'</div>'
+      +'<div id="incScroll" style="position:relative;overflow:auto;max-height:calc(100vh - 190px);">'
+        // Sales rep keeps its width; Particulars and the quarter columns share the rest equally (one quarter or four),
+        // and the table scrolls sideways only when they would get narrower than 240px each
+        +'<table style="width:100%;table-layout:fixed;min-width:'+(NAME_W + (heads.length + 1) * 240)+'px;border-collapse:collapse;font-variant-numeric:tabular-nums;">'
+          +'<thead style="position:sticky;top:0;z-index:4;">'+head+'</thead>'
+          +'<tbody>'+body+'</tbody>'
+        +'</table>'
+      +'</div>'
+    +'</div>'
+  +'</div>';
+}
+
+/* ---------------------- Incentive: quarter lock ----------------------
+   A quarter locks at the end of the quarter after it (rule and dates live in api/_incentive.js, INC_LOCK). On that
+   date the server freezes the data the Incentive pages are worked out from. From then on the Calculation and
+   Summary tabs (and their drill-throughs and export) run the same calculation on that frozen copy instead of
+   today's data, so a locked quarter never changes. The server's nightly job makes the quarter's one payout
+   run from the frozen copy right after freezing it, and refuses any other run for that quarter. */
+var incLock = {}, incLockBusy = {}, incLockErr = {};
+var incFrozen = {}, incFrozenBusy = {}, incFrozenErr = {};
+function _incLockLoad(q, force){
+  if (incLockBusy[q] || (incLock[q] && !force)) return;
+  incLockBusy[q] = true;
+  fetch('/api/mongo-batch?action=incentiveLock&quarter=' + encodeURIComponent(q) + '&t=' + Date.now())
+    .then(function(r){ return r.json(); })
+    .then(function(d){ if (!d || !d.success) throw new Error((d && d.error) || 'Lock status failed to load'); incLock[q] = d; incLockErr[q] = ''; })
+    .catch(function(e){ incLockErr[q] = e.message || String(e); })
+    .finally(function(){ incLockBusy[q] = false; if (state.page === 'incentive') render(); });
+}
+function _incFrozenLoad(q){
+  var L = incLock[q], meta = L && L.frozen;
+  if (!meta || incFrozenBusy[q] || incFrozen[q]) return;
+  incFrozenBusy[q] = true; incFrozenErr[q] = '';
+  function part(kind, i){
+    return fetch('/api/mongo-batch?action=incentiveSnapshot&quarter=' + encodeURIComponent(q) + '&part=' + kind + '&i=' + (i || 0))
+      .then(function(r){ return r.json(); })
+      .then(function(d){ if (!d || !d.success) throw new Error((d && d.error) || 'Frozen data failed to load'); if (d.snapId !== meta.snapId) throw new Error('The frozen data changed while loading; reload the page'); return d.data; });
+  }
+  var jobs = [part('sales'), part('ar')];
+  for (var i = 0; i < (meta.rowParts || 0); i++) jobs.push(part('rows', i));
+  Promise.all(jobs)
+    .then(function(res){
+      var sales = res[0], ar = res[1], rows = [].concat.apply([], res.slice(2));
+      var order = function(m){ var b = String(m).split('-'); return (2000 + parseInt(b[1], 10)) * 12 + MONTH_NAME_TO_IDX[b[0]]; };
+      var refs = {}; (ar.refs || []).forEach(function(k){ refs[k] = true; });
+      incFrozen[q] = {
+        meta: meta, rawRows: rows, allDrillRows: null,
+        repsRawOriginal: sales.repsRaw || [], zonesRaw: sales.zones || [],
+        months26: (sales.months || []).slice().sort(function(a, b){ return order(a) - order(b); }),
+        incOutRefs: refs, incLateRefs: ar.lateRefs || {},
+        incOutMeta: { asOn:ar.asOn, docsWithRef:ar.docsWithRef || 0, fields:ar.fields || null, paidDocs:ar.paidDocs || 0, lateDays:ar.lateDays || 30, pushedAt:ar.pushedAt || null }
+      };
+    })
+    .catch(function(e){ incFrozenErr[q] = e.message || String(e); })
+    .finally(function(){ incFrozenBusy[q] = false; if (state.page === 'incentive') render(); });
+}
+// The frozen copy for a quarter, once loaded (null while the quarter isn't frozen)
+function _incFrozenFor(q){ return incLock[q] && incLock[q].frozen ? incFrozen[q] || null : null; }
+// Run fn with the frozen copy in place of today's data, then put today's data back. Re-entrant.
+function _incWithData(F, fn){
+  if (!F || _incWithData.active) return fn();
+  var keep = { ro:repsRawOriginal, rr:repsRaw, z:zonesRaw, m:months26, d:allDrillRows, o:incOutRefs, l:incLateRefs, om:incOutMeta,
+               zr:window._zoneRegionMap, dm:_drillMapping, dc:_drillResultCache, lf:_lobDataFetched,
+               za:_zoneAgg, zk:_zoneAggKey, zf:_zoneAggRowsRef };
+  _incWithData.active = F;
+  try {
+    repsRawOriginal = F.repsRawOriginal; zonesRaw = F.zonesRaw; months26 = F.months26;
+    incOutRefs = F.incOutRefs; incLateRefs = F.incLateRefs; incOutMeta = F.incOutMeta;
+    _drillMapping = null; _drillResultCache = {}; _lobDataFetched = true;
+    rebuildZoneRegionMap(); computeFilteredRepsRaw();
+    if (!F.allDrillRows) { F.allDrillRows = dedupDrillRows(F.rawRows); _patchTgOnDrillRows(F.allDrillRows); F.rawRows = null; }
+    allDrillRows = F.allDrillRows;
+    // Zone GP (zonal managers) comes from the zone totals of these shipments, not the ones built for today's data
+    buildZoneAggregates();
+    return fn();
+  } finally {
+    repsRawOriginal = keep.ro; zonesRaw = keep.z; months26 = keep.m; allDrillRows = keep.d;
+    incOutRefs = keep.o; incLateRefs = keep.l; incOutMeta = keep.om;
+    window._zoneRegionMap = keep.zr; _drillMapping = keep.dm; _drillResultCache = keep.dc; _lobDataFetched = keep.lf;
+    _zoneAgg = keep.za; _zoneAggKey = keep.zk; _zoneAggRowsRef = keep.zf;
+    computeFilteredRepsRaw();
+    _incWithData.active = null;
+  }
+}
+// Before the Calculation / Summary tabs draw: know whether the quarter is locked, and load its frozen copy if so.
+// Returns what to show meanwhile, or '' when ready.
+function _incLockGate(q){
+  function wait(msg){ return '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:80px;gap:14px;"><div class="login-spinner" style="width:36px;height:36px;border-width:3px;"></div><div style="font-size:13px;color:#9AAFC8;font-weight:500;">'+msg+'</div></div>'; }
+  function fail(msg){ return '<div style="padding:40px 24px;text-align:center;color:#B83A2B;font-size:12px;font-weight:600;">'+esc(msg)
+    + '<div style="margin-top:12px;"><button onclick="incLockRetry(\''+q+'\')" class="btnq" style="border:1.5px solid #D8E1F0;background:#fff;border-radius:999px;padding:6px 14px;font-size:11.5px;font-weight:700;color:#2C4E82;cursor:pointer;">Try again</button></div></div>'; }
+  if (!incLock[q]) { if (incLockErr[q]) return fail('Couldn’t check whether ' + q + ' is locked: ' + incLockErr[q]); _incLockLoad(q); return wait('Checking the quarter lock…'); }
+  if (incLock[q].frozen && !incFrozen[q]) {
+    if (incFrozenErr[q]) return fail('Couldn’t load the frozen data for ' + incLock[q].label + ': ' + incFrozenErr[q]);
+    _incFrozenLoad(q); return wait('Loading the frozen ' + esc(incLock[q].label) + ' data…');
+  }
+  return '';
+}
+function incLockRetry(q){ incLockErr[q] = ''; incFrozenErr[q] = ''; delete incLock[q]; render(); }
+function _incDay(d){ var t = new Date(d); return isNaN(t) ? '' : t.toLocaleDateString('en-GB', { day:'numeric', month:'short', year:'numeric' }); }
+function _incDate(d){ var t = new Date(d); return isNaN(t) ? '' : t.toLocaleString('en-GB', { day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' }); }
+// One small badge for the tab headers
+function _incLockBadge(q){
+  var L = incLock[q]; if (!L) return '';
+  var st = L.frozen ? { t:'🔒 Locked: ' + _incDay(L.frozen.frozenAt), c:'#7A4E00', bg:'#FCF3DA', b:'#EED9A4',
+                        tip:'Locked at ' + _incDate(L.lockAt) + ' IST. These are the numbers as they stood then; nothing changes any more.' }
+    : L.locked ? { t:'Locking tonight', c:'#9A3412', bg:'#FDECE3', b:'#F5C9B0',
+                   tip:'The server freezes this quarter on its nightly run. Until then the numbers are today\'s.' }
+    : { t:'Locks: ' + _incDay(L.lockAt), c:'#2C4E82', bg:'#EEF3FC', b:'#D3DFF3', tip:'Numbers follow today\'s data until the lock date.' };
+  return '<span title="'+esc(st.tip)+'" style="font-size:11px;font-weight:700;color:'+st.c+';background:'+st.bg+';border:1px solid '+st.b+';border-radius:999px;padding:3px 10px;white-space:nowrap;">'+esc(st.t)+'</span>';
+}
+
+/* ---------------------- Incentive: payout runs ----------------------
+   Each quarter's one payout run is made by the server's nightly job (api/mongo-batch.js incentiveLockCheck) straight
+   after it freezes the quarter. The server runs THIS page's _incCaptureQuarter / _incBuildRun on the frozen data
+   (api/_incentive_engine.js), so the run has exactly the numbers these tabs show: every rep's GP, target, GP% and
+   eligibility, and one ledger entry per shipment (paid, held, removed, already paid in an earlier run). There is
+   no run screen and nothing to start by hand. Keep these two functions working without a browser around them. */
+// LOBs a run covers: Sales Performance's default LOB set (Ocean + Air cross-sales + General)
+var INC_RUN_LOBS = ['SEA EXPORT','SEA IMPORT','ISOTANK EXPORT','ISOTANK IMPORT','AIR EXPORT','AIR IMPORT','GENERAL'];
+function incSetTab(t){ state.incTab = t === 'summary' && _incCanSummary() ? 'summary' : t === 'targets' && (_incCanTargets() || _incIsAdmin()) ? 'targets' : 'calc'; render(); }
+function _incTabs(){
+  _incAccessLoad(); _incAccessLoad(false, 'targets');
+  var tgtTab = _incCanTargets() || _incIsAdmin();
+  var cur = state.incTab === 'summary' && _incCanSummary() ? 'summary' : state.incTab === 'targets' && tgtTab ? 'targets' : 'calc';
+  function tab(k, label){
+    var on = cur === k;
+    return '<button onclick="incSetTab(\''+k+'\')" class="btnq" style="border:none;background:transparent;padding:8px 2px;margin-right:18px;font-size:12.5px;font-weight:'+(on ? 800 : 600)+';color:'+(on ? '#0D2B5E' : '#6B82A0')+';border-bottom:2.5px solid '+(on ? BRAND_A2 : 'transparent')+';cursor:pointer;">'+label+'</button>';
+  }
+  return '<div style="padding:14px 24px 0;display:flex;align-items:flex-end;border-bottom:1px solid #E3EAF3;">'+tab('calc','Calculation')+(_incCanSummary() ? tab('summary','Summary') : '')+(tgtTab ? tab('targets','Targets') : '')+'</div>';
+}
+/* ---------------------- Incentive: Summary tab (management) ----------------------
+   A payout overview for management. Every number comes from the Calculation tab's own engine
+   (window._incModel, filled by _incentivePageInner): nothing is worked out again here, it is only added up.
+   Only Admins and the people an Admin grants access to see this tab (list kept on the server). */
+// Who sees which Incentive tab. kind 'summary': Admin always + the roles / people ticked. kind 'targets': only the
+// roles (Admin included, if ticked) and people ticked. Only Admins change either list (checked on the server too).
+var incAccess = null, incAccessLoading = false, incAccessErr = '';          // Summary
+var incTgtAccess = null, incTgtAccessLoading = false, incTgtAccessErr = ''; // Targets
+function _incIsAdmin(){ return !!currentUser && String(currentUser.role || '').toLowerCase().trim() === 'admin'; }
+function _incMyEmail(){ return currentUser && currentUser.email ? String(currentUser.email).toLowerCase().trim() : ''; }
+// Roles that can be ticked (the Admin Panel's roles); Admin is tickable for Targets only
+var INC_ACCESS_ROLES = ['HR', 'Regional Manager', 'Zonal Manager', 'Sales Rep'];
+function _incRoleKey(r){ return String(r || '').toLowerCase().trim(); }
+function _incAcc(kind){ return kind === 'targets' ? incTgtAccess : incAccess; }
+function _incRoleHas(role, kind){
+  var k = _incRoleKey(role), A = _incAcc(kind);
+  return !!A && (A.roles || []).some(function(r){ return _incRoleKey(r) === k; });
+}
+// Why a person sees the tab: 'admin', 'role', 'person' or '' (doesn't)
+function _incAccessWhy(email, role, kind){
+  if (kind !== 'targets' && _incRoleKey(role) === 'admin') return 'admin';
+  if (role && _incRoleHas(role, kind)) return 'role';
+  var e = String(email || '').toLowerCase().trim(), A = _incAcc(kind);
+  return e && A && (A.emails || []).indexOf(e) > -1 ? 'person' : '';
+}
+function _incCanSummary(){
+  if (_incIsAdmin()) return true;
+  return !!_incAccessWhy(_incMyEmail(), currentUser && currentUser.role, 'summary');
+}
+function _incCanTargets(){ return !!_incAccessWhy(_incMyEmail(), currentUser && currentUser.role, 'targets'); }
+function _incAccessLoad(force, kind){
+  var T = kind === 'targets';
+  if ((T ? incTgtAccessLoading : incAccessLoading) || (_incAcc(kind) && !force)) return;
+  if (T) incTgtAccessLoading = true; else incAccessLoading = true;
+  fetch('/api/mongo-batch?action=incentiveAccess&kind=' + (T ? 'targets' : 'summary'))
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+      if (!d || !d.success) throw new Error((d && d.error) || 'Could not load access');
+      var v = { emails:d.emails || [], roles:d.roles || [], updatedBy:d.updatedBy, updatedAt:d.updatedAt };
+      if (T) { incTgtAccess = v; incTgtAccessErr = ''; } else { incAccess = v; incAccessErr = ''; }
+    })
+    .catch(function(e){
+      if (T) { incTgtAccessErr = e.message || String(e); if (!incTgtAccess) incTgtAccess = { emails:[], roles:[] }; }
+      else { incAccessErr = e.message || String(e); if (!incAccess) incAccess = { emails:[], roles:[] }; }
+    })
+    .finally(function(){ if (T) incTgtAccessLoading = false; else incAccessLoading = false; if (state.page === 'incentive') render(); });
+}
+// Save who sees a tab; anything not given keeps its current value
+function _incAccessSave(emails, roles, kind){
+  var T = kind === 'targets', A = _incAcc(kind);
+  if (!emails) emails = A ? A.emails : [];
+  if (!roles) roles = A ? A.roles || [] : [];
+  fetch('/api/mongo-batch?action=incentiveAccessSave', { method:'POST', headers:{ 'Content-Type':'application/json' },
+    body:JSON.stringify({ action:'incentiveAccessSave', kind:T ? 'targets' : 'summary', emails:emails, roles:roles, by:_incMyEmail() }) })
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+      if (!d || !d.success) throw new Error((d && d.error) || 'Save failed');
+      var v = { emails:d.emails, roles:d.roles || [], updatedBy:d.updatedBy, updatedAt:d.updatedAt };
+      if (T) { incTgtAccess = v; incTgtAccessErr = ''; } else { incAccess = v; incAccessErr = ''; }
+    })
+    .catch(function(e){ if (T) incTgtAccessErr = e.message || String(e); else incAccessErr = e.message || String(e); })
+    .finally(function(){ render(); });
+}
+// Everyone in the org list, for the "grant access" picker
+function _incPeople(){
+  var out = [], seen = {};
+  if (orgData) ['support','hierarchy','directReports'].forEach(function(k){
+    (orgData[k] || []).forEach(function(p){ var e = String(p.email || '').toLowerCase().trim(); if (e && !seen[e]) { seen[e] = 1; out.push({ email:e, name:p.name || e, role:p.role || '' }); } });
+  });
+  return out.sort(function(a, b){ return a.name.localeCompare(b.name); });
+}
+function incAccessToggle(kind){
+  var k = kind === 'targets' ? 'incTgtAccessOpen' : 'incAccessOpen';
+  state[k] = !state[k]; if (state[k] && !orgData) fetchOrgData(function(){ render(); }); render();
+}
+function _incAccErr(kind, msg){ if (kind === 'targets') incTgtAccessErr = msg; else incAccessErr = msg; }
+function incAccessAdd(kind){
+  var el = document.getElementById(kind === 'targets' ? 'incTgtAccessInput' : 'incAccessInput'); if (!el) return;
+  var v = String(el.value || '').trim(), m = /([^\s<>()]+@[^\s<>()]+)/.exec(v);
+  if (!m) { _incAccErr(kind, 'Pick a person from the list, or type their e-mail.'); render(); return; }
+  var A = _incAcc(kind), e = m[1].toLowerCase(), list = (A ? A.emails : []).slice();
+  if (list.indexOf(e) === -1) list.push(e);
+  _incAccessSave(list, null, kind);
+}
+function incAccessRole(role, on, kind){
+  var A = _incAcc(kind);
+  var cur = (A ? A.roles || [] : []).filter(function(r){ return _incRoleKey(r) !== _incRoleKey(role); });
+  if (on) cur.push(role);
+  else {
+    var n = _incPeople().filter(function(p){ return _incRoleKey(p.role) === _incRoleKey(role); }).length;
+    if (!confirm('Take ' + (kind === 'targets' ? 'Targets' : 'Summary') + ' access away from the ' + role + ' role' + (n ? ' (' + n + ' ' + (n === 1 ? 'person' : 'people') + ')' : '') + '? People added one by one keep it.')) { render(); return; }
+  }
+  _incAccessSave(null, cur, kind);
+}
+function incAccessRemove(e, kind){
+  if (!confirm('Remove ' + (kind === 'targets' ? 'Targets' : 'Summary') + ' access for ' + e + '?')) return;
+  var A = _incAcc(kind);
+  _incAccessSave((A ? A.emails : []).filter(function(x){ return x !== e; }), null, kind);
+}
+function _incAccessCount(kind){
+  var A = _incAcc(kind);
+  return orgData ? _incPeople().filter(function(p){ return _incAccessWhy(p.email, p.role, kind); }).length : (A ? A.emails.length : 0);
+}
+// The "Who can see this" panel (Admins only)
+function _incAccessPanel(kind){
+  var T = kind === 'targets', A = _incAcc(kind), err = T ? incTgtAccessErr : incAccessErr;
+  var INK = '#14213D', SUB = '#5B6678', MUTED = '#8A9AB5', LINE = '#E3E9F2', NAVY = '#0D2B5E';
+  var card = 'background:#FFFFFF;border:1px solid #D5DCE6;border-radius:12px;box-shadow:0 2px 6px rgba(20,35,59,0.06);';
+  var people = _incPeople(), byE = {}; people.forEach(function(p){ byE[p.email] = p; });
+  var list = A ? A.emails : [], K = T ? "'targets'" : "'summary'", inId = T ? 'incTgtAccessInput' : 'incAccessInput', dlId = inId + 'People';
+  var openKey = T ? 'incTgtAccessWhoOpen' : 'incAccessWhoOpen';
+  var roleN = {}; people.forEach(function(p){ var k = _incRoleKey(p.role); roleN[k] = (roleN[k] || 0) + 1; });
+  var who = people.map(function(p){ return { p:p, why:_incAccessWhy(p.email, p.role, kind) }; }).filter(function(x){ return x.why; });
+  var WHY = { admin:['Admin','#1E3A66','#E6EDF9'], role:['By role','#6B3FA0','#F1ECF8'], person:['Added','#0B7A4B','#E7F6EE'] };
+  function roleChip(role, on, locked){
+    var n = roleN[_incRoleKey(role)] || 0;
+    return '<label style="display:inline-flex;align-items:center;gap:7px;border:1.5px solid '+(on ? '#B9A6DC' : '#D8E1F0')+';background:'+(on ? '#F6F2FC' : '#FFFFFF')+';border-radius:999px;padding:6px 12px;font-size:12px;font-weight:700;color:'+INK+';cursor:'+(locked ? 'default' : 'pointer')+';">'
+      + '<input type="checkbox"'+(on ? ' checked' : '')+(locked ? ' disabled' : ' data-r="'+esc(role)+'" onchange="incAccessRole(this.dataset.r, this.checked, '+K+')"')+' style="accent-color:#6B3FA0;margin:0;">'
+      + esc(role)+' <span style="font-weight:600;color:'+MUTED+';">'+(orgData ? n : '…')+'</span>'+(locked ? ' <span style="font-weight:600;color:'+MUTED+';font-size:10.5px;">always</span>' : '')+'</label>';
+  }
+  var roles = T ? ['Admin'].concat(INC_ACCESS_ROLES) : INC_ACCESS_ROLES;
+  return '<div style="'+card+'padding:14px 18px;margin-bottom:14px;">'
+    + '<div style="font-size:12.5px;font-weight:800;color:'+NAVY+';">Who can see the '+(T ? 'Targets' : 'Summary')+' tab</div>'
+    + '<div style="font-size:11px;color:'+SUB+';margin-top:3px;">Tick a role to give everyone with that role access (roles as set in the Admin Panel), or add people one by one.'+(T ? ' Admins don\'t see it unless the Admin role is ticked or they\'re added.' : '')+' Changes apply the next time they open the page.</div>'
+    + '<div style="font-size:10.5px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:'+MUTED+';margin-top:12px;">By role</div>'
+    + '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;">'
+      + (T ? '' : roleChip('Admin', true, true))
+      + roles.map(function(r){ return roleChip(r, _incRoleHas(r, kind), false); }).join('')
+    + '</div>'
+    + '<div style="font-size:10.5px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:'+MUTED+';margin-top:14px;">Added one by one</div>'
+    + '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;">'
+      + (list.length ? list.map(function(e){
+          var p = byE[e];
+          return '<span style="display:inline-flex;align-items:center;gap:6px;background:#F4F7FC;border:1px solid #D8E1F0;border-radius:999px;padding:4px 6px 4px 11px;font-size:11.5px;color:'+INK+';">'
+            + '<b style="font-weight:700;">'+esc(p ? p.name : e)+'</b>'+(p ? '<span style="color:'+MUTED+';">'+esc(e)+'</span>' : '')
+            + '<button data-e="'+esc(e)+'" onclick="incAccessRemove(this.dataset.e, '+K+')" class="btnq" title="Remove access" aria-label="Remove access for '+esc(e)+'" style="border:none;background:#E3E9F2;color:#475569;border-radius:50%;width:18px;height:18px;font-size:11px;line-height:1;cursor:pointer;">×</button></span>';
+        }).join('') : '<span style="font-size:11.5px;color:'+MUTED+';">Nobody added one by one.</span>')
+    + '</div>'
+    + '<div style="display:flex;gap:8px;margin-top:10px;align-items:center;flex-wrap:wrap;">'
+      + '<input id="'+inId+'" list="'+dlId+'" placeholder="Type a name or e-mail" onkeydown="if(event.key===\'Enter\')incAccessAdd('+K+')" style="flex:1;min-width:220px;max-width:420px;border:1.5px solid #D8E1F0;border-radius:8px;padding:7px 10px;font-size:12px;color:'+INK+';">'
+      + '<datalist id="'+dlId+'">'+people.filter(function(p){ return !_incAccessWhy(p.email, p.role, kind); }).map(function(p){ return '<option value="'+esc(p.name+' <'+p.email+'>')+'">'+esc(p.role)+'</option>'; }).join('')+'</datalist>'
+      + '<button onclick="incAccessAdd('+K+')" class="btnq" style="border:none;border-radius:8px;padding:8px 14px;font-size:12px;font-weight:700;color:#fff;background:linear-gradient(135deg,'+BRAND_A1+','+BRAND_A2+');cursor:pointer;">Give access</button>'
+      + (!orgData ? '<span style="font-size:11px;color:'+MUTED+';">Loading people…</span>' : '')
+    + '</div>'
+    + (orgData ? '<details style="margin-top:14px;"'+(state[openKey] ? ' open' : '')+' ontoggle="state.'+openKey+'=this.open">'
+      + '<summary style="cursor:pointer;font-size:12px;font-weight:700;color:'+NAVY+';">'+who.length+' '+(who.length === 1 ? 'person sees' : 'people see')+' the '+(T ? 'Targets' : 'Summary')+'</summary>'
+      + '<div style="margin-top:8px;max-height:260px;overflow:auto;border:1px solid '+LINE+';border-radius:8px;">'
+        + '<table style="width:100%;border-collapse:collapse;font-size:11.5px;">'
+        + who.map(function(x){ var W = WHY[x.why];
+            return '<tr><td style="padding:6px 10px;border-bottom:1px solid #F0F3F8;color:'+INK+';font-weight:600;">'+esc(x.p.name)+'</td>'
+              + '<td style="padding:6px 10px;border-bottom:1px solid #F0F3F8;color:'+MUTED+';">'+esc(x.p.email)+'</td>'
+              + '<td style="padding:6px 10px;border-bottom:1px solid #F0F3F8;color:'+SUB+';">'+esc(x.p.role || '–')+'</td>'
+              + '<td style="padding:6px 10px;border-bottom:1px solid #F0F3F8;text-align:right;"><span style="font-size:10px;font-weight:800;color:'+W[1]+';background:'+W[2]+';border-radius:999px;padding:2px 8px;">'+W[0]+'</span></td></tr>';
+          }).join('')
+        + '</table></div></details>' : '')
+    + (err ? '<div style="font-size:11.5px;color:#B83A2B;font-weight:600;margin-top:8px;">'+esc(err)+'</div>' : '')
+    + (A && A.updatedBy ? '<div style="font-size:10.5px;color:'+MUTED+';margin-top:8px;">Last changed by '+esc(A.updatedBy)+(A.updatedAt ? ' on '+esc(new Date(A.updatedAt).toLocaleString('en-GB', { day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' })) : '')+'</div>' : '')
+  + '</div>';
+}
+
+/* ---------------------- Incentive: Targets tab ----------------------
+   GP targets set here are used ONLY by the Incentive pages (Calculation, Summary) and the payout runs; Sales
+   Performance and every other page keep their own targets. Per FY, per sales rep and per zone (zonal manager),
+   three values typed by hand (user, 20-Nov-2026): Monthly (the same for every month), Quarterly (the same for every
+   quarter) and Yearly, in INR on the server. For a quarter the incentive uses Monthly × 3, else Quarterly, else
+   Yearly ÷ 4, else the Sales Performance target. One target for Core and Cross. Editable any time: the server redoes
+   the payout of a quarter already paid out. */
+var incTargets = null, incTargetsLoading = false, incTargetsErr = '';
+var INC_FY_MON = ['Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec','Jan','Feb','Mar'];
+function _incTargetsSet(list){ var m = {}; (list || []).forEach(function(d){ if (d && d.fy && d.kind && d.name) m[d.fy + '|' + d.kind + '|' + d.name] = d; }); incTargets = m; }
+function _incTargetsLoad(force){
+  if (incTargetsLoading || (incTargets && !force)) return;
+  incTargetsLoading = true;
+  fetch('/api/mongo-batch?action=incentiveTargets&t=' + Date.now())
+    .then(function(r){ return r.json(); })
+    .then(function(d){ if (!d || !d.success) throw new Error((d && d.error) || 'Targets failed to load'); _incTargetsSet(d.targets); incTargetsErr = ''; })
+    .catch(function(e){ incTargetsErr = e.message || String(e); })
+    .finally(function(){ incTargetsLoading = false; if (state.page === 'incentive') render(); });
+}
+function _incFyMonths(fy){ var y = 2000 + parseInt(String(fy).slice(2), 10); return INC_FY_MON.map(function(m, i){ return m + '-' + String(i < 9 ? y - 1 : y).slice(-2); }); }
+// The Incentive target of one rep / zone for one FY quarter (INR), or null = use the Sales Performance target
+function _incTargetFor(kind, name, fy, q){
+  var d = incTargets && incTargets[fy + '|' + kind + '|' + name]; if (!d) return null;
+  if (d.mAll != null) return Number(d.mAll) * 3;
+  if (d.qAll != null) return Number(d.qAll);
+  if (d.year != null) return Number(d.year) / 4;
+  return null;
+}
+function _incFyQ(label){ var m = /^Q([1-4]) FY(\d\d)$/.exec(String(label || '')); return m ? { fy:'FY' + m[2], q:+m[1] } : null; }
+// Put the Incentive targets into captured Sales Performance rows (cols = { fy, q } per column)
+function _incApplyTargets(cap, cols){
+  if (!incTargets) return;
+  cap.forEach(function(c){
+    var kind = c.isZone ? 'zone' : c.isRep && !c.isBranch ? 'rep' : null; if (!kind) return;
+    cols.forEach(function(col, i){
+      if (!col) return;
+      var T = _incTargetFor(kind, c.name, col.fy, col.q); if (T === null) return;
+      c.tgt[i] = T; if (T > 0) c.noTarget = false;
+    });
+  });
+}
+
+// ── The tab ──
+function _incTgtState(){ return state.incTgt || (state.incTgt = { fy:'', view:'Q', draft:{}, msg:null, busy:false }); }
+function incTgtSet(k, v){ var S = _incTgtState(); if (k === 'fy' && Object.keys(S.draft).length && !confirm('Discard your unsaved target changes?')) { render(); return; } if (k === 'fy') S.draft = {}; S[k] = v; S.msg = null; render(); }
+function _incTgtParse(v){
+  v = String(v == null ? '' : v).trim().toLowerCase().replace(/[,₹$\s]/g, '');
+  if (v === '') return null;
+  var m = /^(\d+(?:\.\d+)?)(k|l|lac|lakh|lakhs|cr|crore|crores|m|mn)?$/.exec(v);
+  if (!m) return NaN;
+  var mul = { k:1e3, l:1e5, lac:1e5, lakh:1e5, lakhs:1e5, cr:1e7, crore:1e7, crores:1e7, m:1e6, mn:1e6 }[m[2]] || 1;
+  var n = parseFloat(m[1]) * mul;
+  if (state.currency === 'USD') n = n * state.rate;   // typed in the page's currency, kept in INR
+  return Math.round(n * 100) / 100;
+}
+function _incTgtShow(inr){
+  if (inr == null) return '';
+  var v = state.currency === 'USD' ? inr / state.rate : inr;
+  return (Math.round(v * 100) / 100).toLocaleString('en-IN', { maximumFractionDigits:2 });
+}
+function _incTgtSaved(kind, name, field){
+  var S = _incTgtState(), d = incTargets && incTargets[S.fy + '|' + kind + '|' + name]; if (!d) return null;
+  var v = field === 'year' ? d.year : field === 'quarter' ? d.qAll : field === 'month' ? d.mAll : null;
+  return v == null ? null : Number(v);
+}
+function incTgtEdit(el){
+  var S = _incTgtState(), kind = el.getAttribute('data-k'), name = el.getAttribute('data-n'), field = el.getAttribute('data-f');
+  var key = kind + '|' + name + '|' + field, v = _incTgtParse(el.value);
+  if (v !== v) { el.style.borderColor = '#DC2626'; el.title = 'Type a number, e.g. 3000000, 30L, 3cr or 45k'; S.draft[key] = { bad:true }; }
+  else {
+    el.style.borderColor = ''; el.title = '';
+    var saved = _incTgtSaved(kind, name, field);
+    if ((saved === null && v === null) || (saved !== null && v !== null && Math.abs(saved - v) < 0.01)) delete S.draft[key];
+    else S.draft[key] = { kind:kind, name:name, field:field, value:v };
+    if (v !== null) el.value = _incTgtShow(v);
+  }
+  el.style.background = S.draft[key] ? '#FFF6DB' : '';
+  var n = Object.keys(S.draft).length, bad = Object.keys(S.draft).some(function(k){ return S.draft[k].bad; });
+  var bar = document.getElementById('incTgtBar');
+  if (bar) bar.innerHTML = _incTgtBar(n, bad);
+}
+function _incTgtBar(n, bad){
+  var S = _incTgtState();
+  if (!n) return '<span style="font-size:11.5px;color:#8A9AB5;">No unsaved changes</span>';
+  return '<span style="font-size:11.5px;font-weight:700;color:#7A4E00;">'+n+' unsaved change'+(n === 1 ? '' : 's')+(bad ? ' · fix the red boxes first' : '')+'</span>'
+    + '<button onclick="incTgtDiscard()" class="btnq" style="border:1.5px solid #D8E1F0;background:#fff;border-radius:999px;padding:5px 12px;font-size:11px;font-weight:700;color:#1E3A66;cursor:pointer;">Discard</button>'
+    + '<button onclick="incTgtSave()" class="btnq" '+(bad || S.busy ? 'disabled ' : '')+'style="border:none;border-radius:999px;padding:6px 14px;font-size:11.5px;font-weight:800;color:#fff;background:linear-gradient(135deg,'+BRAND_A1+','+BRAND_A2+');cursor:pointer;opacity:'+(bad || S.busy ? 0.5 : 1)+';">'+(S.busy ? 'Saving…' : 'Save targets')+'</button>';
+}
+function incTgtDiscard(){ var S = _incTgtState(); S.draft = {}; S.msg = null; render(); }
+function incTgtSave(){
+  var S = _incTgtState(), ch = Object.keys(S.draft).map(function(k){ return S.draft[k]; });
+  if (!ch.length || S.busy || ch.some(function(c){ return c.bad; })) return;
+  // Quarters touched that are already locked: their payout is redone
+  var qs = {};
+  if (ch.length) [1, 2, 3, 4].forEach(function(q){ qs[S.fy + '-Q' + q] = true; });   // each value covers the whole year
+  var pk = _incPayQuarter().key, locked = Object.keys(qs).filter(function(k){ return k <= pk; }).sort();
+  if (locked.length && !confirm('These changes affect ' + locked.map(function(k){ return _incQuarterOf(k).label; }).join(', ') + ', already locked. The incentive is recalculated and the payout redone with the new targets. Continue?')) return;
+  S.busy = true; render();
+  fetch('/api/mongo-batch?action=incentiveTargetSave', { method:'POST', headers:{ 'Content-Type':'application/json' },
+    body:JSON.stringify({ action:'incentiveTargetSave', by:_incMyEmail(), fy:S.fy, changes:ch.map(function(c){ return { kind:c.kind, name:c.name, field:c.field, value:c.value }; }) }) })
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+      if (!d || !d.success) throw new Error((d && d.error) || 'Save failed');
+      S.draft = {};
+      var redo = d.redo || [], ok = redo.filter(function(x){ return x.success; }), bad = redo.filter(function(x){ return !x.success; });
+      S.msg = { ok:'Saved ' + d.saved + ' change' + (d.saved === 1 ? '' : 's') + '.'
+        + (ok.length ? ' Payout redone for ' + ok.map(function(x){ return _incQuarterOf(x.quarter).label; }).join(', ') + '.' : '')
+        + (bad.length ? ' Payout redo failed for ' + bad.map(function(x){ return _incQuarterOf(x.quarter).label + ' (' + (x.error || '?') + ')'; }).join(', ') + '; the nightly job tries again.' : '') };
+      _incTargetsLoad(true);
+    })
+    .catch(function(e){ S.msg = { err:e.message || String(e) }; })
+    .finally(function(){ S.busy = false; render(); });
+}
+// Sales Performance targets for a FY (live data), per month, plus the rep / zone list; kept until the data changes
+var _incTgtSpCache = null;
+function _incTgtSp(fy){
+  var all = _incFyMonths(fy), have = all.filter(function(m){ return months26.indexOf(m) > -1; });
+  var key = fy + '|' + months26.length + '|' + repsRawOriginal.length + '|' + (allDrillRows ? allDrillRows.length : 0);
+  if (_incTgtSpCache && _incTgtSpCache.key === key) return _incTgtSpCache;
+  var src = have.length ? have : months26.slice(-3);   // a future FY: today's reps and zones, no SP targets
+  var cap = _incCaptureQuarter(src), out = { key:key, zones:[], reps:[] };
+  cap.forEach(function(c){
+    var m = {}; if (have.length) src.forEach(function(mm, i){ m[mm] = c.tgt[i] || 0; });
+    if (c.isZone) out.zones.push({ kind:'zone', name:c.name, initials:c.initials, avatarBg:c.avatarBg, m:m });
+    else if (c.isRep && !c.isBranch && !_incIsZmSelf(c.name)) out.reps.push({ kind:'rep', name:c.name, zone:c.zone || 'Cross Sales', initials:c.initials, avatarBg:c.avatarBg, m:m });
+  });
+  return (_incTgtSpCache = out);
+}
+function incTgtSearch(list, v){
+  var S = _incTgtState(); S['q' + list] = v; var q = String(v || '').toLowerCase().trim();
+  var rows = [].slice.call(document.querySelectorAll('#incTgt' + list + ' tr[data-s]')), n = 0;
+  rows.forEach(function(tr){ var hit = !q || tr.getAttribute('data-s').indexOf(q) > -1; tr.style.display = hit ? '' : 'none'; if (hit) n++; });
+  var c = document.getElementById('incTgt' + list + 'N'); if (c) c.textContent = n + ' shown';
+}
+function incTargetsPage(){
+  _incAccessLoad(false, 'targets');
+  var admin = _incIsAdmin(), can = _incCanTargets(), S = _incTgtState();
+  var INK = '#14213D', SUB = '#5B6678', MUTED = '#8A9AB5', NAVY = '#0D2B5E', LINE = '#E3E9F2';
+  var pill = 'background:#F4F7FC;border:1.5px solid #D8E1F0;border-radius:999px;padding:5px 12px;font-size:11px;font-weight:700;color:#1E3A66;cursor:pointer;';
+  var card = 'background:#FFFFFF;border:1px solid #D5DCE6;border-radius:12px;box-shadow:0 2px 6px rgba(20,35,59,0.06);';
+  function wait(msg){ return '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:80px;gap:14px;"><div class="login-spinner" style="width:36px;height:36px;border-width:3px;"></div><div style="font-size:13px;color:#9AAFC8;font-weight:500;">'+msg+'</div></div>'; }
+  var wrap = function(x){ return '<div style="padding:16px 24px 32px;">'+x+'</div>'; };
+  if (!incTgtAccess) return wrap(wait('Loading…'));
+  var ready = can && dataReady && repsRawOriginal.length && months26.length && incTargets;
+
+  // FYs: the ones with data, plus the current and the next one
+  var fyList = [], cfy = new Date().getMonth() >= 3 ? new Date().getFullYear() + 1 : new Date().getFullYear();
+  if (ready) {
+    var fys = {}; months26.forEach(function(m){ var b = m.split('-'), mi = MONTH_NAME_TO_IDX[b[0]], yy = parseInt(b[1], 10); fys['FY' + String(mi >= 3 ? yy + 1 : yy).slice(-2)] = 1; });
+    fys['FY' + String(cfy).slice(-2)] = 1; fys['FY' + String(cfy + 1).slice(-2)] = 1;
+    fyList = Object.keys(fys).sort();
+    if (!S.fy || fyList.indexOf(S.fy) === -1) S.fy = 'FY' + String(cfy).slice(-2);
+  }
+  var nChanges = Object.keys(S.draft).length, bad = Object.keys(S.draft).some(function(k){ return S.draft[k].bad; });
+  var head = '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;">'
+    + '<span style="font-size:15px;font-weight:800;color:'+NAVY+';">Incentive targets</span>'
+    + (ready ? '<select onchange="incTgtSet(\'fy\', this.value)" aria-label="Financial year" class="btnq" style="font-size:11px;color:#2C4E82;font-weight:700;background:#EEF3FC;border-radius:999px;padding:3px 8px;border:1px solid #D3DFF3;cursor:pointer;">'+fyList.map(function(f){ return '<option value="'+f+'"'+(f === S.fy ? ' selected' : '')+'>'+f+'</option>'; }).join('')+'</select>' : '')
+    + '<span style="font-size:11px;color:'+SUB+';">Used only by the Incentive pages · blank = the Sales Performance target (grey) · amounts in '+state.currency+', type 300000, 3L, 3cr or 45k</span>'
+    + '<span style="flex:1;"></span>'
+    + (ready ? '<span id="incTgtBar" style="display:inline-flex;align-items:center;gap:8px;">'+_incTgtBar(nChanges, bad)+'</span>' : '')
+    + (admin ? '<button onclick="incAccessToggle(\'targets\')" class="btnq" style="'+pill+(state.incTgtAccessOpen ? 'background:#E6EDF9;' : '')+'">Who can see this ('+_incAccessCount('targets')+')</button>' : '')
+  + '</div>' + (admin && state.incTgtAccessOpen ? _incAccessPanel('targets') : '');
+  if (!can) return wrap(head + '<div style="'+card+'padding:40px;text-align:center;font-size:12.5px;color:'+SUB+';">You can choose who sees the targets, but you aren\'t on the list yourself. Tick the Admin role or add yourself under "Who can see this".</div>');
+  if (!dataReady || !repsRawOriginal.length || !months26.length) return wrap(head + wait('Loading your data…'));
+  if (!incTargets) { if (incTargetsErr) return wrap(head + '<div style="padding:40px;text-align:center;color:#B83A2B;font-size:12px;font-weight:600;">Couldn’t load the targets: '+esc(incTargetsErr)+' <button onclick="incTargetsErr=\'\';_incTargetsLoad(true);render();" class="btnq" style="'+pill+'">Try again</button></div>'); _incTargetsLoad(); return wrap(head + wait('Loading targets…')); }
+
+  var SP = _incTgtSp(S.fy), months = _incFyMonths(S.fy);
+  var msg = S.msg ? '<div style="'+card+'padding:10px 16px;margin-bottom:14px;font-size:11.5px;font-weight:700;color:'+(S.msg.err ? '#B83A2B' : '#0B7A4B')+';background:'+(S.msg.err ? '#FDECEC' : '#E7F6EE')+';">'+esc(S.msg.err || S.msg.ok)+'</div>' : '';
+  function spYear(e){ var have = months.filter(function(m){ return e.m[m] != null; }); return have.length ? have.reduce(function(a, m){ return a + e.m[m]; }, 0) * 12 / have.length : null; }
+  function cell(e, f, sp){
+    var key = e.kind + '|' + e.name + '|' + f, dr = S.draft[key];
+    var v = dr && !dr.bad ? dr.value : dr ? null : _incTgtSaved(e.kind, e.name, f);
+    return '<td style="padding:6px 10px;">'
+      + '<input data-k="'+e.kind+'" data-n="'+esc(e.name)+'" data-f="'+f+'" value="'+esc(_incTgtShow(v))+'" placeholder="'+esc(sp == null ? '–' : fmtCur(sp))+'" onchange="incTgtEdit(this)" aria-label="'+esc(e.name)+' '+f+' target" '
+      + 'style="width:100%;box-sizing:border-box;text-align:right;font-family:\'DM Mono\',monospace;font-size:12.5px;font-weight:700;color:'+INK+';border:1px solid #D8E1F0;border-radius:8px;padding:7px 10px;'+(dr ? 'background:#FFF6DB;' : '')+'"></td>';
+  }
+  function warn(e){
+    var d = incTargets[S.fy + '|' + e.kind + '|' + e.name]; if (!d) return '';
+    var y = [d.mAll != null ? Number(d.mAll) * 12 : null, d.qAll != null ? Number(d.qAll) * 4 : null, d.year != null ? Number(d.year) : null].filter(function(x){ return x !== null; });
+    if (y.length < 2 || Math.max.apply(null, y) - Math.min.apply(null, y) <= 1) return '';
+    var t = 'These don\'t match: ' + [d.mAll != null ? 'monthly × 12 = ' + fmtCur(d.mAll * 12) : '', d.qAll != null ? 'quarterly × 4 = ' + fmtCur(d.qAll * 4) : '', d.year != null ? 'yearly = ' + fmtCur(d.year) : ''].filter(Boolean).join(', ') + '. The incentive uses monthly, then quarterly, then yearly.';
+    return ' <span title="'+esc(t)+'" style="color:#B45309;cursor:help;">⚠</span>';
+  }
+  function zoneParts(z){ if (z === 'Cross Sales') return ['Cross Sales', '']; var m = /^(\S+)\s*(.*)$/.exec(z || ''); return m ? [m[1], m[2]] : [z, '']; }
+  var th = 'position:sticky;top:0;z-index:2;background:#FFFFFF;padding:10px 16px;font-size:10.5px;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;color:#7A8AA3;border-bottom:1px solid #DCE3EE;white-space:nowrap;';
+  function list(id, title, ents, isZone){
+    var q = S['q' + id] || '';
+    var rows = ents.map(function(e){
+      var zp = zoneParts(isZone ? e.name : e.zone), sy = spYear(e);
+      var s = (e.name + ' ' + (isZone ? '' : e.zone)).toLowerCase();
+      return '<tr data-s="'+esc(s)+'" style="border-bottom:1px solid #EEF2F7;">'
+        + '<td style="padding:10px 16px;font-size:12.5px;font-weight:700;color:'+INK+';white-space:nowrap;">'+esc(isZone ? (zp[1].replace(/^\(|\)$/g, '') || zp[0]) : e.name)+warn(e)+'</td>'
+        + '<td style="padding:10px 16px;font-size:12px;white-space:nowrap;"><b style="color:'+INK+';font-weight:700;">'+esc(zp[0])+'</b> <span style="color:'+MUTED+';">'+esc(isZone ? '' : zp[1])+'</span></td>'
+        + cell(e, 'month', sy == null ? null : sy / 12) + cell(e, 'quarter', sy == null ? null : sy / 4) + cell(e, 'year', sy)
+      + '</tr>';
+    }).join('');
+    return '<div style="'+card+'margin-bottom:16px;overflow:clip;">'
+      + '<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 16px;border-bottom:1px solid '+LINE+';">'
+        + '<span style="font-size:14px;font-weight:800;color:'+NAVY+';">'+title+'</span>'
+        + '<input placeholder="Search '+(isZone ? 'zonal manager or zone' : 'sales rep or zone')+'" value="'+esc(q)+'" oninput="incTgtSearch(\''+id+'\', this.value)" style="border:1.5px solid #D8E1F0;border-radius:8px;padding:7px 11px;font-size:12px;min-width:240px;">'
+        + '<span style="flex:1;"></span><span id="incTgt'+id+'N" style="font-size:11.5px;color:'+MUTED+';">'+ents.length+' shown</span>'
+      + '</div>'
+      + '<table id="incTgt'+id+'" style="width:100%;border-collapse:collapse;table-layout:fixed;">'
+        + '<colgroup><col style="width:28%;"><col style="width:18%;"><col><col><col></colgroup>'
+        + '<thead><tr><th style="'+th+'text-align:left;">'+(isZone ? 'Zonal manager' : 'Sales rep')+'</th><th style="'+th+'text-align:left;">Zone</th>'
+        + '<th style="'+th+'text-align:right;">Monthly <span style="text-transform:none;font-weight:600;">(every month)</span></th><th style="'+th+'text-align:right;">Quarterly <span style="text-transform:none;font-weight:600;">(every quarter)</span></th><th style="'+th+'text-align:right;">Yearly</th></tr></thead>'
+        + '<tbody>'+rows+'</tbody></table></div>';
+  }
+  var reps = SP.reps.slice().sort(function(a, b){ return (a.zone || '').localeCompare(b.zone || '') || a.name.localeCompare(b.name); });
+  var out = wrap(head + msg
+    + '<style>#incTgtReps input::placeholder,#incTgtZms input::placeholder{color:#B4C0D1;font-weight:500;}#incTgtReps input:focus,#incTgtZms input:focus{outline:2px solid #6488D6;outline-offset:-1px;}</style>'
+    + list('Reps', 'Sales reps', reps, false) + list('Zms', 'Zonal managers', SP.zones, true));
+  setTimeout(function(){ if (S.qReps) incTgtSearch('Reps', S.qReps); if (S.qZms) incTgtSearch('Zms', S.qZms); }, 0);
+  return out;
+}
+
+function _incSum(){ var k = state.page === 'incdemo' ? 'incDemoSum' : 'incSum'; return state[k] || (state[k] = { part:k === 'incDemoSum' ? 'core' : 'all', zone:'', elig:'elig', sort:'inc', dir:-1, q:'', quarter:'', open:{} }); }
+function incSumSet(k, v){ var S = _incSum(); if (k === 'sort') { if (S.sort === v) S.dir = -S.dir; else { S.sort = v; S.dir = v === 'name' || v === 'zone' ? 1 : -1; } } else S[k] = v; render(); }
+function incSumOpen(name){ var S = _incSum(); S.open[name] = !S.open[name]; render(); }
+function incSumZSearch(v){
+  _incSum().zq = v;
+  var q = String(v || '').toLowerCase().trim(), shown = 0;
+  document.querySelectorAll('#incSumZms tr[data-zm]').forEach(function(tr){
+    var hit = !q || tr.getAttribute('data-zm').indexOf(q) > -1;
+    tr.style.display = hit ? '' : 'none';
+    var d = tr.nextElementSibling; if (d && d.hasAttribute('data-detail')) d.style.display = hit ? '' : 'none';
+    if (hit) shown++;
+  });
+  var c = document.getElementById('incSumZCount'); if (c) c.textContent = shown;
+}
+function incSumZOpen(z){ var S = _incSum(); S.zopen = S.zopen || {}; S.zopen[z] = !S.zopen[z]; render(); }
+function incSumZSort(k){ var S = _incSum(); if ((S.zsort || 'inc') === k) S.zdir = -(S.zdir || -1); else { S.zsort = k; S.zdir = k === 'name' || k === 'zone' ? 1 : -1; } render(); }
+function incSumZone(z){
+  var S = _incSum(); S.zone = S.zone === z ? '' : z; S.elig = 'elig'; render();
+  // Scroll the page's own scroller (#main-slot) to the reps list. Not scrollIntoView: that also scrolls the
+  // overflow:hidden app shell around it, and the page then can't be scrolled back. Done now and again after
+  // render's own scroll restore (which puts the old position back on the next frame).
+  function go(){
+    var ms = document.getElementById('main-slot'), t = document.getElementById('incSumReps');
+    if (!ms || !t || !(state.page === 'incentive' ? state.incTab === 'summary' : state.page === 'incdemo' && state.incDemoTab === 'summary')) return;
+    ms.scrollTop = Math.max(0, t.getBoundingClientRect().top - ms.getBoundingClientRect().top + ms.scrollTop - 8);
+  }
+  go(); requestAnimationFrame(function(){ go(); setTimeout(go, 0); });
+}
+// Search filters the rows in place, so typing never loses focus
+function incSumSearch(v){
+  _incSum().q = v;
+  var q = String(v || '').toLowerCase().trim(), shown = 0;
+  document.querySelectorAll('#incSumReps tr[data-rep]').forEach(function(tr){
+    var hit = !q || tr.getAttribute('data-rep').indexOf(q) > -1;
+    tr.style.display = hit ? '' : 'none';
+    var d = tr.nextElementSibling; if (d && d.hasAttribute('data-detail')) d.style.display = hit ? '' : 'none';
+    if (hit) shown++;
+  });
+  var c = document.getElementById('incSumCount'); if (c) c.textContent = shown;
+}
+// Jump to a rep (or a zone) in the Calculation tab, with its groups open
+function incSumGoCalc(zone, rep, part){
+  if (state.page === 'incdemo') state.incDemoTab = 'calc'; else state.incTab = 'calc';
+  if (_incParts().indexOf(part) > -1) state[state.page === 'incdemo' ? 'incDemoPart' : 'incPart'] = part;
+  if (zone) { state.incZoneOpen = state.incZoneOpen || {}; state.incZoneOpen[zone] = true; }
+  if (rep) { state.incGpOpen = state.incGpOpen || {}; state.incGpOpen['E:R:' + rep] = true; state.incGpOpen['A:R:' + rep] = true; }
+  render();
+  setTimeout(function(){
+    var sc = document.getElementById('incScroll'); if (!sc) return;
+    var hit = null;
+    if (rep) sc.querySelectorAll('[title]').forEach(function(el){ if (!hit && el.getAttribute('title') === rep) hit = el; });
+    if (!hit && zone) hit = sc.querySelector('[data-zone="' + String(zone).replace(/"/g, '\\"') + '"]');
+    var td = hit && hit.closest('td'); if (!td) return;
+    sc.scrollTop = Math.max(0, td.offsetTop - 48);
+    var ms = document.getElementById('main-slot'); if (ms) ms.scrollTop = 0;
+    td.style.transition = 'background 0.6s'; var bg = td.style.background; td.style.background = '#FFF3C4';
+    setTimeout(function(){ td.style.background = bg; }, 1400);
+  }, 60);
+}
+
+// Rep and zone figures for the Summary, read off the engine. part: 'core' | 'cross' | 'tank' (demo) | 'all' (every part)
+function _incSumData(M, part){
+  function T(a){ return sum(a || []); }
+  function pick(ent){
+    var c = M.calc(ent), parts = (part === 'all' ? _incParts() : [part]).filter(function(k){ return c[k]; });
+    var o = { name:ent.name, zone:ent.isZone ? ent.name : (ent.zone || 'Cross Sales'), noTarget:!!ent.noTarget, tgt:T(ent.tgt), parts:{} };
+    var inc = 0, any = false, elig = false, gp = 0, fin = 0, finAny = false;
+    parts.forEach(function(k){
+      var P = c[k];
+      o.parts[k] = { gp:T(P.gp), ach:P.achT, elig:P.eligT === true, rate:P.rateT, inc:P.incT, fin:P.amtT, fee:P.feeT, ded:P.allT,
+                     rm:P.rmT, ships:P.ships, noFee:!!P.noFee, surplus:!!P.surplus, sur:P.surT, bar:P.barT,
+                     unit:P.unit ? P.unit.unit : null, uL:P.unit ? P.unit.qtyLabel : '', units:P.unit ? P.unit.units : '', qty:P.qtyT, minA:P.minAchv || INC_MIN_ACHV, zmNone:!!P.zmNone };
+      gp += T(P.gp);
+      if (P.eligT === true) elig = true;
+      if (P.unit) { /* kgs / TEUs, not ₹: never added to Final GP */ }
+      else if (P.amtT != null) { fin += P.amtT; finAny = true; }
+      if (P.incT != null) { inc += P.incT; any = true; }
+    });
+    o.gp = gp; o.elig = elig; o.fin = finAny ? fin : null; o.inc = any ? inc : null;
+    if (parts.length === 1 && o.parts[parts[0]].unit) { var P0 = o.parts[parts[0]]; o.fin = P0.fin == null ? null : P0.fin; o.finUnit = P0.unit; }
+    o.pay = o.elig && o.inc != null && o.inc > 0 ? o.inc : 0;   // what is actually payable
+    if (parts.length === 1) { var P1 = o.parts[parts[0]]; o.ach = P1.ach; o.rate = P1.rate; }
+    return o;
+  }
+  var reps = M.reps.map(pick), zones = M.zones.map(pick);
+  var byZ = {};
+  zones.forEach(function(z){ byZ[z.name] = { name:z.name, zm:z.pay, zmElig:z.elig, reps:0, elig:0, pay:0, ent:z }; });
+  reps.forEach(function(r){
+    var Z = byZ[r.zone] || (byZ[r.zone] = { name:r.zone, zm:0, zmElig:false, reps:0, elig:0, pay:0 });
+    Z.reps++; if (r.elig) Z.elig++; Z.pay += r.pay;
+  });
+  var zl = Object.keys(byZ).map(function(k){ return byZ[k]; });
+  var repPay = sum(reps.map(function(r){ return r.pay; })), zmPay = sum(zl.map(function(z){ return z.zm; }));
+  return { reps:reps, zones:zl, repPay:repPay, zmPay:zmPay, total:repPay + zmPay,
+           nElig:reps.filter(function(r){ return r.elig; }).length,
+           nPaid:reps.filter(function(r){ return r.pay > 0; }).length };
+}
+
+function incSummaryPage(){
+  var minL = '75%';   // the eligibility bar named on the cards (Cross Sales - Air / - Tank: INC_UNIT_MIN_ACHV)
+  var S = _incSum();
+  // The quarter picked in the dropdown (the quarter being paid now unless another one is chosen)
+  var SQ = _incSumQuarter(), pq = SQ.q, period = pq, isPayQ = true;
+  // Same period handling as the Calculation tab (put back after)
+  var keep = { reportView:state.reportView, dateFrom:state.dateFrom, dateTo:state.dateTo };
+  state.reportView = 'Monthly'; state.dateFrom = period.months[0]; state.dateTo = period.months[period.months.length - 1];
+  window._incPay = isPayQ ? pq : null; window._incModel = null;
+  var html;
+  try { html = _incentivePageInner(true); }
+  finally { state.reportView = keep.reportView; state.dateFrom = keep.dateFrom; state.dateTo = keep.dateTo; }
+  var M = window._incModel; window._incModel = null;
+  if (!M) return html;   // still loading, or nothing for this quarter: show what the Calculation tab shows
+
+  var D = _incSumData(M, S.part);
+  var cur = state.currency, nReps = D.reps.length;
+  var INK = '#14213D', SUB = '#5B6678', MUTED = '#8A9AB5', LINE = '#E3E9F2', PURPLE = '#6B3FA0', NAVY = '#0D2B5E';
+  function pct(a, b){ return b > 0 ? Math.round(a / b * 100) : 0; }
+  function zoneParts(z){ if (z === 'Cross Sales') return ['Cross Sales', '']; var m = /^(\S+)\s*(.*)$/.exec(z || ''); return m ? [m[1], m[2]] : [z, '']; }
+  function partLabel(k){ return _incPartName(k); }
+  function btn(on){ return 'border:none;border-radius:999px;padding:5px 13px;font-size:11px;font-weight:700;cursor:pointer;'+(on ? 'background:linear-gradient(135deg,'+BRAND_A1+','+BRAND_A2+');color:#FFFFFF;' : 'background:transparent;color:#1E3A66;'); }
+  var pill = 'background:#F4F7FC;border:1.5px solid #D8E1F0;border-radius:999px;padding:5px 12px;font-size:11px;font-weight:700;color:#1E3A66;cursor:pointer;';
+  var card = 'background:#FFFFFF;border:1px solid #D5DCE6;border-radius:12px;box-shadow:0 2px 6px rgba(20,35,59,0.06);';
+
+  // ── Header: period, Core / Cross, quarter, export, access ──
+  var head = '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;">'
+    + '<span style="font-size:15px;font-weight:800;color:'+NAVY+';letter-spacing:-0.01em;">Incentive payout summary</span>'
+    + (SQ.demo ? '<span style="font-size:11px;color:#2C4E82;font-weight:700;background:#EEF3FC;border-radius:999px;padding:3px 10px;border:1px solid #D3DFF3;">for '+esc(pq.label)+' · demo data</span>' : '<select onchange="incSumSetQ(this.value)" aria-label="Quarter" class="btnq" title="A quarter\'s incentive is paid two quarters later" style="font-size:11px;color:#2C4E82;font-weight:700;background:#EEF3FC;border-radius:999px;padding:3px 8px;border:1px solid #D3DFF3;cursor:pointer;">'
+      + SQ.keys.map(function(k){ var Q = _incQuarterOf(k);
+          return '<option value="'+esc(k)+'"'+(k === pq.key ? ' selected' : '')+'>for '+esc(Q.label)+'</option>'; }).join('')
+      + '</select>')
+    + (SQ.demo ? '' : _incLockBadge(pq.key))
+    + ('<div role="radiogroup" aria-label="Core or Cross" style="display:inline-flex;gap:2px;padding:2px;background:#F4F7FC;border:1.5px solid #D8E1F0;border-radius:999px;">'
+      + ['all'].concat(_incParts()).map(function(k){ return '<button onclick="incSumSet(\'part\',\''+k+'\')" class="btnq" role="radio" aria-checked="'+(S.part === k)+'" style="'+btn(S.part === k)+'">'+partLabel(k)+'</button>'; }).join('')
+    + '</div>')
+    + '<span style="flex:1;"></span>'
+    + '<button onclick="incSumExport()" class="btnq" style="'+pill+'">Export CSV</button>'
+    + (!SQ.demo && _incIsAdmin() ? '<button onclick="incAccessToggle()" class="btnq" style="'+pill+(state.incAccessOpen ? 'background:#E6EDF9;' : '')+'">Who can see this ('+_incAccessCount('summary')+')</button>' : '')
+  + '</div>';
+
+  // ── Access panel (Admins only) ──
+  var access = !SQ.demo && _incIsAdmin() && state.incAccessOpen ? _incAccessPanel('summary') : '';
+
+  // Layout: 1) the total payout, 2) who is paid (rep list, one clean line each), 3) the working, one rep at a time.
+  // Supporting figures sit a level down (smaller, muted) rather than competing with the total.
+  var css = '<style>'
+    + '#main-slot tr.incs-row,#main-slot tr[data-detail],#main-slot tr.incs-z{content-visibility:visible;contain-intrinsic-size:none;}'
+    + '.incs-row{cursor:pointer;transition:background .12s;}.incs-row:hover{background:#F8FAFD;}.incs-row.on{background:#F6F3FB;}'
+    + '.incs-row td{padding:13px 16px;border-bottom:1px solid #EEF2F7;font-size:12.5px;white-space:nowrap;vertical-align:middle;}'
+    + '.incs-n{text-align:right;font-family:\'DM Mono\',monospace;font-variant-numeric:tabular-nums;}'
+    + '.incs-th{position:sticky;top:0;z-index:2;background:#FFFFFF;padding:10px 16px;font-size:10.5px;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;color:#7A8AA3;border-bottom:1px solid #DCE3EE;white-space:nowrap;}'
+    + '.incs-th.s{cursor:pointer;}.incs-th.s:hover{color:#1E3A66;}'
+    // Label wraps inside its own column; an amount never breaks; a text value (e.g. "Not eligible: …") may wrap
+    + '.incs-kv{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:4px 0;font-size:12px;}'
+    + '.incs-kv > span:first-child{color:#5B6678;flex:1 1 auto;min-width:0;overflow-wrap:anywhere;}.incs-kv > span:last-child{text-align:right;flex:0 0 auto;white-space:nowrap;}.incs-kv > span.w:last-child{flex:0 1 auto;max-width:65%;white-space:normal;}.incs-kv span:last-child{font-family:\'DM Mono\',monospace;font-variant-numeric:tabular-nums;color:#14213D;}'
+    + '.incs-grp{font-size:10.5px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:#7A8AA3;margin-bottom:6px;}'
+    + '.incs-z td{padding:11px 16px;border-bottom:1px solid #EEF2F7;font-size:12px;white-space:nowrap;}.incs-z{cursor:pointer;}.incs-z:hover{background:#F8FAFD;}'
+    + '</style>';
+  function money(v){ return v == null ? '–' : fmtCur(v); }
+  function status(r){ return r.noTarget ? 'notgt' : r.elig ? 'elig' : 'not'; }
+  var CHIP = { elig:['Eligible','#15875A','#E9F6EF'], not:['Not eligible','#B4541A','#FCF0E8'], notgt:['No target','#64748B','#EEF1F6'] };
+  function chip(k){ var c = CHIP[k]; return '<span style="display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:600;color:'+c[1]+';background:'+c[2]+';border-radius:999px;padding:2px 9px;"><span style="width:6px;height:6px;border-radius:50%;background:'+c[1]+';"></span>'+c[0]+'</span>'; }
+  function achC(a){ return a == null ? MUTED : a >= 100 ? '#15875A' : a >= 75 ? '#A8720E' : '#C2410C'; }
+
+  // ── 1. Headline: the total payout first, the rest one level down ──
+  var avg = D.nElig ? D.repPay / D.nElig : 0;
+  var repShare = D.total > 0 ? D.repPay / D.total * 100 : 0;
+  function sec(label, value, note){
+    return '<div style="min-width:120px;">'
+      + '<div style="font-size:11px;font-weight:600;color:'+SUB+';">'+label+'</div>'
+      + '<div style="font-family:\'DM Mono\',monospace;font-variant-numeric:tabular-nums;font-size:19px;font-weight:700;color:'+INK+';margin-top:4px;">'+value+'</div>'
+      + '<div style="font-size:11px;color:'+MUTED+';margin-top:2px;">'+note+'</div></div>';
+  }
+  var paid = D.reps.filter(function(r){ return r.pay > 0; }).sort(function(a, b){ return b.pay - a.pay; });
+  var zSorted = D.zones.slice().sort(function(a, b){ return (b.pay + b.zm) - (a.pay + a.zm); });
+  var topZ = zSorted[0] && (zSorted[0].pay + zSorted[0].zm) > 0 ? zSorted[0] : null;
+  function ins(icon, label, main, note){
+    return '<div style="display:flex;align-items:baseline;gap:7px;min-width:0;">'
+      + '<span aria-hidden="true" style="font-size:10px;color:#9A86C0;">'+icon+'</span>'
+      + '<span style="font-size:11.5px;color:'+SUB+';white-space:nowrap;">'+label+'</span>'
+      + '<span style="font-size:12px;font-weight:700;color:'+INK+';white-space:nowrap;">'+main+'</span>'
+      + (note ? '<span style="font-size:11.5px;color:'+MUTED+';white-space:nowrap;">'+note+'</span>' : '')
+    + '</div>';
+  }
+  var dot = '<span style="color:#D5DCE6;">•</span>';
+  var kpis = '<div style="'+card+'margin-bottom:16px;overflow:hidden;">'
+    + '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:24px 48px;padding:20px 24px;">'
+      + '<div style="flex:1 1 300px;">'
+        + '<div style="font-size:11px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:'+SUB+';">Total incentive payable</div>'
+        + '<div style="font-family:\'DM Mono\',monospace;font-variant-numeric:tabular-nums;font-size:34px;font-weight:800;color:'+PURPLE+';letter-spacing:-0.02em;margin-top:4px;line-height:1.1;">'+fmtCur(D.total)+'</div>'
+        + '<div style="display:flex;height:6px;border-radius:3px;overflow:hidden;background:#EEF1F6;max-width:320px;margin-top:10px;" title="Sales reps '+esc(fmtCur(D.repPay))+' · Zone managers '+esc(fmtCur(D.zmPay))+'">'
+          + '<div style="width:'+repShare.toFixed(1)+'%;background:'+PURPLE+';"></div>'+(D.zmPay > 0 ? '<div style="width:2px;background:#FFFFFF;"></div><div style="flex:1;background:#C4B2E0;"></div>' : '')+'</div>'
+        + '<div style="display:flex;gap:16px;margin-top:7px;font-size:11.5px;color:'+SUB+';flex-wrap:wrap;">'
+          + '<span><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:'+PURPLE+';margin-right:5px;"></span>Sales reps <b style="color:'+INK+';font-weight:700;">'+fmtCur(D.repPay)+'</b></span>'
+          + '<span><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:#C4B2E0;margin-right:5px;"></span>Zone managers <b style="color:'+INK+';font-weight:700;">'+fmtCur(D.zmPay)+'</b></span>'
+        + '</div>'
+      + '</div>'
+      + '<div style="display:flex;flex-wrap:wrap;gap:20px 40px;padding-left:28px;border-left:1px solid '+LINE+';">'
+        + (function(){ var sp = _incSum().part; minL = !_incUnitOn() || sp === 'core' ? '75%' : sp !== 'all' ? INC_UNIT_MIN_ACHV + '%' : '75% Core / ' + INC_UNIT_MIN_ACHV + '% Cross'; return ''; })()
+        + sec('Eligible sales reps', D.nElig + '<span style="font-size:13px;color:'+MUTED+';font-weight:500;"> of '+nReps+'</span>', pct(D.nElig, nReps)+'% reached '+minL+' GP%')
+        + sec('Not eligible', String(nReps - D.nElig), 'Below '+minL+' GP% or no target')
+      + '</div>'
+    + '</div>'
+    // ── Insights: one quiet strip under the headline ──
+    + '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:11px 24px;background:#F8FAFD;border-top:1px solid '+LINE+';">'
+      + ins('▲', 'Highest', paid[0] ? esc(paid[0].name) : '–', paid[0] ? fmtCur(paid[0].pay)+' · '+esc(zoneParts(paid[0].zone)[0]) : 'nobody paid') + dot
+      + ins('▼', 'Lowest', paid.length > 1 ? esc(paid[paid.length - 1].name) : '–', paid.length > 1 ? fmtCur(paid[paid.length - 1].pay)+' · '+esc(zoneParts(paid[paid.length - 1].zone)[0]) : 'fewer than two paid') + dot
+      + ins('◆', 'Top zone', topZ ? esc(zoneParts(topZ.name)[0]) : '–', topZ ? fmtCur(topZ.pay + topZ.zm)+' · '+pct(topZ.pay + topZ.zm, D.total)+'% of payout' : 'no payout') + dot
+      + ins('✓', 'Eligibility', pct(D.nElig, nReps)+'%', D.nElig+' of '+nReps+' reps')
+    + '</div>'
+  + '</div>';
+
+  // ── 2. Who is paid: one clean line per rep ──
+  var zoneOpts = D.zones.map(function(z){ return z.name; }).sort();
+  var rows = D.reps.filter(function(r){
+    if (S.zone && r.zone !== S.zone) return false;
+    if (S.elig === 'elig' && !r.elig) return false;
+    if (S.elig === 'not' && r.elig) return false;
+    return true;
+  });
+  var key = { name:function(r){ return r.name.toLowerCase(); }, zone:function(r){ return r.zone.toLowerCase(); }, gp:function(r){ return r.gp; },
+              tgt:function(r){ return r.tgt; }, ach:function(r){ return r.ach == null ? -1e9 : r.ach; }, fin:function(r){ return r.fin == null ? -1e18 : r.fin; },
+              inc:function(r){ return r.pay; } }[S.sort] || function(r){ return r.pay; };
+  rows.sort(function(a, b){
+    if (a.elig !== b.elig) return a.elig ? -1 : 1;   // eligible reps first
+    var x = key(a), y = key(b); return (x < y ? -1 : x > y ? 1 : 0) * S.dir || a.name.localeCompare(b.name);
+  });
+  function sortTh(k, label, right, w, extra){
+    var on = S.sort === k;
+    return '<th class="incs-th s" onclick="incSumSet(\'sort\',\''+k+'\')" aria-sort="'+(on ? (S.dir > 0 ? 'ascending' : 'descending') : 'none')+'" style="text-align:'+(right ? 'right' : 'left')+';width:'+w+';'+(on ? 'color:#1E3A66;' : '')+(extra || '')+'">'
+      + label + '<span style="display:inline-block;width:12px;color:'+PURPLE+';font-size:9px;">'+(on ? (S.dir > 0 ? ' ▲' : ' ▼') : '')+'</span></th>';
+  }
+  var cols = sortTh('name','Sales rep',0,'26%') + sortTh('zone','Zone',0,'24%') + '<th class="incs-th" style="text-align:left;width:12%;">Status</th>'
+    + sortTh('tgt','Target GP',1,'12%') + sortTh('fin',(_incUnitOn() && INC_UNIT_PARTS[S.part] ? 'Final ' + INC_UNIT_PARTS[S.part].units : 'Final GP'),1,'12%') + sortTh('inc','Total incentive',1,'14%','color:'+PURPLE+';');
+  var NCOL = 6;
+
+  // ── 3. The working for one rep (or one zonal manager: Z = that zone's team totals), in groups ──
+  function detail(r, Z){
+    var RT = Z ? INC_RATES.zm : INC_RATES.sales;
+    var ks = Object.keys(r.parts), two = ks.length > 1;
+    function kv(l, v, c, b){ return '<div class="incs-kv"><span'+(b ? ' style="color:'+INK+';font-weight:600;"' : '')+'>'+l+'</span><span'+(/^<span/.test(v) ? ' class="w"' : '')+' style="'+(c ? 'color:'+c+';' : '')+(b ? 'font-weight:700;' : '')+'">'+v+'</span></div>'; }
+    function why(k){ var P = r.parts[k]; if (P.zmNone) return 'Cross Sales is paid to sales reps only'; return r.noTarget ? 'no target set' : P.ach == null ? 'no GP%' : (P.unit ? 'Core GP% ' : 'GP% ')+P.ach+'% is below '+(P.minA || 75)+'%'; }
+    var perf = kv('Target GP', r.noTarget ? '–' : fmtCur(r.tgt))
+      + ks.map(function(k){ var P = r.parts[k]; return kv(partLabel(k)+' GP achieved', fmtCur(P.gp)) + kv(partLabel(k)+' GP%', P.ach == null ? '–' : P.ach+'%', achC(P.ach)); }).join('');
+    var brk = ks.map(function(k){
+      var P = r.parts[k];
+      if (!P.elig) return kv(partLabel(k), '<span style="font-family:\'DM Sans\',sans-serif;color:'+MUTED+';white-space:normal;">Not eligible: '+why(k)+'</span>');
+      return (P.surplus ? kv(partLabel(k)+' bar ('+(P.rate === RT.t2 ? '100' : '75')+'% of target)', P.bar == null ? '–' : fmtCur(P.bar))
+          + kv(partLabel(k)+' surplus (Final GP − bar)', P.sur == null ? '–' : fmtCur(P.sur), P.sur != null && P.sur <= 0 ? '#DC2626' : null) : '')
+        + kv(partLabel(k)+' rate', P.rate == null ? '–' : P.unit ? '₹'+P.rate.toLocaleString('en-IN')+' per '+P.unit : P.rate+'%') + kv(partLabel(k)+' incentive', money(P.inc), PURPLE);
+    }).join('') + '<div style="font-size:10.5px;color:'+MUTED+';margin-top:6px;">'
+      + (ks.indexOf('core') > -1 || !_incUnitOn() ? (Z ? 'ZM rates' : 'Rates')+': '+RT.t1+'% at 75–99.99% GP%, '+RT.t2+'% at 100% or more'
+        + (!Z && _incSurplusOn() ? ', paid on the surplus over 75% / 100% of target (0 if none)' : '') + (two && _incUnitOn() ? '. ' : '') : '')
+      + ks.filter(function(k){ return r.parts[k].unit; }).map(function(k){ var U = INC_UNIT_PARTS[k]; return U.label+': '+INC_UNIT_MIN_ACHV+'% GP% to qualify, ₹'+U.per.toLocaleString('en-IN')+' per '+U.unit; }).join('. ')+'</div>';
+    var fin = ks.map(function(k){
+      var P = r.parts[k];
+      if (!P.elig) return two ? kv(partLabel(k), '<span style="font-family:\'DM Sans\',sans-serif;color:'+MUTED+';">nothing deducted (not eligible)</span>') : '';
+      var F = P.unit ? function(x){ return _incFmtUnit(x, P.unit); } : fmtCur;
+      function ded(v){ return v == null ? '–' : v > 0 ? '−' + F(v) : v < 0 ? '+' + F(-v) : F(0); }
+      return (two ? '<div style="font-size:11px;font-weight:700;color:'+NAVY+';margin:6px 0 2px;">'+partLabel(k)+'</div>' : '')
+        + (P.unit ? kv(P.uL, F(P.qty), '#5B6678') : '')
+        + INC_RM.map(function(x){ var n = P.ships && P.ships[x.k]; return kv(esc(x.label)+(n ? ' <span style="color:'+MUTED+';">· '+n+' job'+(n === 1 ? '' : 's')+'</span>' : ''), ded(P.rm && P.rm[x.k]), '#5B6678'); }).join('')
+        + (P.noFee ? '' : kv('Management fees (15%)', ded(P.fee), '#5B6678'))
+        + (P.unit ? kv('Final '+P.units+' after deductions', F(P.fin), '#0B7A4B', true) : kv('Final GP after deductions', money(P.fin), '#0B7A4B', true));
+    }).join('')
+      + '<div style="border-top:1px solid '+LINE+';margin-top:6px;padding-top:4px;">'+kv(Z ? 'ZM incentive' : 'Total incentive', r.pay > 0 ? fmtCur(r.pay) : r.elig ? fmtCur(0) : '–', PURPLE, true)+'</div>';
+    var links = isPayQ
+      ? '<div style="display:flex;gap:16px;margin-top:12px;flex-wrap:wrap;">' + ks.map(function(k){
+          return '<button data-z="'+esc(r.zone)+'" data-r="'+esc(Z ? '' : r.name)+'" data-p="'+k+'" onclick="incSumGoCalc(this.dataset.z, this.dataset.r, this.dataset.p)" class="btnq" style="border:none;background:transparent;color:#2C4E82;font-size:11.5px;font-weight:600;cursor:pointer;padding:0;">Open '+partLabel(k)+' in Calculation →</button>';
+        }).join('')
+        + (Z ? '<button data-z="'+esc(r.zone)+'" onclick="incSumZone(this.dataset.z)" class="btnq" style="border:none;background:transparent;color:#2C4E82;font-size:11.5px;font-weight:600;cursor:pointer;padding:0;">Show this zone\'s reps ↑</button>' : '')
+        + '</div>'
+      : '<div style="font-size:11px;color:'+MUTED+';margin-top:12px;">The Calculation tab shows the quarter being paid now ('+esc(pq.label)+'), so this quarter can\'t be opened there.</div>';
+    // Groups flow side by side and wrap to the next line when there isn't room; Final calculation gets the most
+    function grp(t, body, wide){ return '<div style="min-width:0;flex:'+(wide ? '2 1 340px' : '1 1 220px')+';"><div class="incs-grp">'+t+'</div>'+body+'</div>'; }
+    return '<div style="margin:0 16px 14px 34px;padding:16px 20px;background:#FAFBFD;border:1px solid #E8EDF5;border-left:3px solid #C4B2E0;border-radius:0 8px 8px 0;">'
+      + '<div style="display:flex;flex-wrap:wrap;gap:18px 36px;">'
+        + grp('Performance', perf) + grp('Incentive breakdown', brk) + grp('Final calculation', fin, true)
+        + (Z ? grp('Team', kv('Sales reps', String(Z.reps)) + kv('Eligible', String(Z.elig), '#15875A') + kv('Not eligible', String(Z.reps - Z.elig), MUTED)
+              + kv('Sales reps\' incentive', fmtCur(Z.pay)) + kv('Avg per eligible rep', Z.elig ? fmtCur(Z.pay / Z.elig) : '–')
+              + '<div style="border-top:1px solid '+LINE+';margin-top:6px;padding-top:4px;">' + kv('Zone total (reps + ZM)', fmtCur(Z.pay + Z.zm), PURPLE, true)
+              + kv('Share of total payout', pct(Z.pay + Z.zm, D.total)+'%') + '</div>') : '')
+      + '</div>' + links + '</div>';
+  }
+  var q = String(S.q || '').toLowerCase().trim(), shown = 0;
+  var body = rows.map(function(r){
+    var zp = zoneParts(r.zone), open = !!S.open[r.name], hide = q && r.name.toLowerCase().indexOf(q) === -1;
+    if (!hide) shown++;
+    var st = status(r);
+    var tr = '<tr class="incs-row'+(open ? ' on' : '')+'" data-rep="'+esc(r.name.toLowerCase())+'" data-name="'+esc(r.name)+'" onclick="incSumOpen(this.getAttribute(\'data-name\'))" aria-expanded="'+open+'" style="'+(hide ? 'display:none;' : '')+'">'
+      + '<td><span aria-hidden="true" style="display:inline-block;width:16px;font-size:9px;color:'+(open ? PURPLE : MUTED)+';">'+(open ? '▼' : '▶')+'</span>'
+        + '<span style="font-size:13px;font-weight:600;color:'+INK+';">'+esc(r.name)+'</span></td>'
+      + '<td style="overflow:hidden;text-overflow:ellipsis;"><span style="font-weight:600;color:'+NAVY+';">'+esc(zp[0])+'</span>'+(zp[1] ? '<span style="color:'+MUTED+';margin-left:6px;">'+esc(zp[1])+'</span>' : '')+'</td>'
+      + '<td>'+chip(st)+'</td>'
+      + '<td class="incs-n" style="color:'+(r.noTarget ? '#CBD3DF' : INK)+';">'+(r.noTarget ? '–' : fmtCur(r.tgt))+'</td>'
+      + '<td class="incs-n" style="color:'+(r.fin == null ? '#CBD3DF' : '#0B7A4B')+';">'+(r.finUnit ? _incFmtUnit(r.fin, r.finUnit) : money(r.fin))+'</td>'
+      + '<td class="incs-n" style="background:#FBF8FE;font-size:13.5px;font-weight:700;color:'+(r.pay > 0 ? PURPLE : '#CBD3DF')+';">'+(r.pay > 0 ? fmtCur(r.pay) : r.elig ? fmtCur(0) : '–')+'</td>'
+    + '</tr>';
+    return tr + (open ? '<tr data-detail="1"'+(hide ? ' style="display:none;"' : '')+'><td colspan="'+NCOL+'" style="padding:0;border-bottom:1px solid #EEF2F7;background:#FFFFFF;">'+detail(r)+'</td></tr>' : '');
+  }).join('');
+  var shownPay = rows.filter(function(r){ return r.pay > 0; }).map(function(r){ return r.pay; });
+  var ctl = 'background:#FFFFFF;border:1px solid #D8E1F0;border-radius:8px;padding:6px 10px;font-size:12px;color:'+INK+';';
+  var tools = '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:14px 16px;border-bottom:1px solid #DCE3EE;">'
+    + '<span style="font-size:14px;font-weight:700;color:'+NAVY+';margin-right:6px;">Sales reps</span>'
+    + '<input type="search" value="'+esc(S.q || '')+'" oninput="incSumSearch(this.value)" placeholder="Search sales rep" aria-label="Search sales rep" style="'+ctl+'width:200px;">'
+    + '<select onchange="incSumSet(\'zone\', this.value)" aria-label="Zone" style="'+ctl+'max-width:240px;"><option value="">All zones</option>'+zoneOpts.map(function(z){ return '<option value="'+esc(z)+'"'+(S.zone === z ? ' selected' : '')+'>'+esc(z)+'</option>'; }).join('')+'</select>'
+    + '<select onchange="incSumSet(\'elig\', this.value)" aria-label="Eligibility" style="'+ctl+'">'
+      + [['elig','Eligible only'],['all','All reps'],['not','Not eligible']].map(function(o){ return '<option value="'+o[0]+'"'+(S.elig === o[0] ? ' selected' : '')+'>'+o[1]+'</option>'; }).join('')+'</select>'
+    + '<span style="flex:1;"></span>'
+    + '<span style="font-size:11.5px;color:'+MUTED+';"><span id="incSumCount">'+shown+'</span> reps'
+      + (shownPay.length ? ' · highest <span style="color:'+INK+';font-family:\'DM Mono\',monospace;">'+fmtCur(Math.max.apply(null, shownPay))+'</span> · lowest <span style="color:'+INK+';font-family:\'DM Mono\',monospace;">'+fmtCur(Math.min.apply(null, shownPay))+'</span>' : '')+'</span>'
+  + '</div>';
+  // No scroll box of its own: the list is part of the page, so the page is the only thing that scrolls
+  // (overflow:clip keeps the rounded corners without making a scroll container; the header stays sticky).
+  var repsCard = '<div id="incSumReps" style="'+card+'margin-bottom:16px;overflow:clip;">' + tools
+    + '<div><table style="width:100%;border-collapse:collapse;table-layout:fixed;">'
+      + '<thead><tr>'+cols+'</tr></thead><tbody>'
+      + (body || '<tr><td colspan="'+NCOL+'" style="padding:32px;text-align:center;color:'+MUTED+';font-size:12px;">No reps match these filters.</td></tr>')
+    + '</tbody></table></div>'
+    + '<div style="padding:9px 16px;font-size:11px;color:'+MUTED+';border-top:1px solid #EEF2F7;">Click a rep to see Core and Cross performance, rates, deductions and how the incentive was worked out.</div>'
+  + '</div>';
+
+  // ── Zonal managers: one line each, like the reps; the zone's team figures live in its expanded panel ──
+  function mgr(z){ if (z === 'Cross Sales') return ''; var m = /^\S+\s*\((.*)\)\s*$/.exec(z || ''); return m ? m[1] : zoneParts(z)[1]; }
+  var zAll = D.zones.filter(function(Z){ return Z.ent; }), zElig = S.zelig || 'elig';
+  var zms = zAll.filter(function(Z){ return zElig === 'all' || (zElig === 'elig' ? Z.ent.elig : !Z.ent.elig); });
+  var zq = String(S.zq || '').toLowerCase().trim(), zShown = 0;
+  var zkey = { name:function(Z){ return (mgr(Z.name) || Z.name).toLowerCase(); }, zone:function(Z){ return Z.name.toLowerCase(); },
+               tgt:function(Z){ return Z.ent.tgt; }, fin:function(Z){ return Z.ent.fin == null ? -1e18 : Z.ent.fin; }, inc:function(Z){ return Z.zm; } }[S.zsort || 'inc'];
+  var zdir = S.zdir || -1;
+  zms.sort(function(a, b){
+    if (a.ent.elig !== b.ent.elig) return a.ent.elig ? -1 : 1;   // eligible first
+    var x = zkey(a), y = zkey(b); return (x < y ? -1 : x > y ? 1 : 0) * zdir || a.name.localeCompare(b.name);
+  });
+  function zTh(k, label, right, w, extra){
+    var on = (S.zsort || 'inc') === k;
+    return '<th class="incs-th s" onclick="incSumZSort(\''+k+'\')" aria-sort="'+(on ? (zdir > 0 ? 'ascending' : 'descending') : 'none')+'" style="position:static;text-align:'+(right ? 'right' : 'left')+';width:'+w+';'+(on ? 'color:#1E3A66;' : '')+(extra || '')+'">'
+      + label + '<span style="display:inline-block;width:12px;color:'+PURPLE+';font-size:9px;">'+(on ? (zdir > 0 ? ' ▲' : ' ▼') : '')+'</span></th>';
+  }
+  var zBody = zms.map(function(Z){
+    var e = Z.ent, zp = zoneParts(Z.name), open = !!(S.zopen && S.zopen[Z.name]), m = mgr(Z.name);
+    var hay = ((m || '') + ' ' + Z.name).toLowerCase(), hide = zq && hay.indexOf(zq) === -1;
+    if (!hide) zShown++;
+    return '<tr class="incs-row'+(open ? ' on' : '')+'" data-zm="'+esc(hay)+'" data-name="'+esc(Z.name)+'" onclick="incSumZOpen(this.getAttribute(\'data-name\'))" aria-expanded="'+open+'" style="'+(hide ? 'display:none;' : '')+'">'
+      + '<td><span aria-hidden="true" style="display:inline-block;width:16px;font-size:9px;color:'+(open ? PURPLE : MUTED)+';">'+(open ? '▼' : '▶')+'</span>'
+        + (m ? '<span style="font-size:13px;font-weight:600;color:'+INK+';">'+esc(m)+'</span>' : '<span style="font-size:12.5px;color:'+MUTED+';">No zonal manager</span>')+'</td>'
+      + '<td style="overflow:hidden;text-overflow:ellipsis;"><span style="font-weight:600;color:'+NAVY+';">'+esc(zp[0])+'</span>'+'<span style="color:'+MUTED+';margin-left:6px;">'+Z.reps+' rep'+(Z.reps === 1 ? '' : 's')+'</span></td>'
+      + '<td>'+chip(status(e))+'</td>'
+      + '<td class="incs-n" style="color:'+(e.noTarget ? '#CBD3DF' : INK)+';">'+(e.noTarget ? '–' : fmtCur(e.tgt))+'</td>'
+      + '<td class="incs-n" style="color:'+(e.fin == null ? '#CBD3DF' : '#0B7A4B')+';">'+(e.finUnit ? _incFmtUnit(e.fin, e.finUnit) : money(e.fin))+'</td>'
+      + '<td class="incs-n" style="background:#FBF8FE;font-size:13.5px;font-weight:700;color:'+(Z.zm > 0 ? PURPLE : '#CBD3DF')+';">'+(Z.zm > 0 ? fmtCur(Z.zm) : e.elig ? fmtCur(0) : '–')+'</td>'
+    + '</tr>'
+    + (open ? '<tr data-detail="1"'+(hide ? ' style="display:none;"' : '')+'><td colspan="6" style="padding:0;border-bottom:1px solid #EEF2F7;background:#FFFFFF;">'+detail(e, Z)+'</td></tr>' : '');
+  }).join('');
+  var nZmElig = zAll.filter(function(Z){ return Z.ent.elig; }).length;
+  // Payout by zone (reps + ZM): the one at-a-glance comparison across zones
+  var zMax = Math.max.apply(null, zSorted.map(function(z){ return z.pay + z.zm; }).concat([0]));
+  var bars = zSorted.map(function(z){
+    var v = z.pay + z.zm, w = zMax > 0 ? Math.max(v > 0 ? 1 : 0, v / zMax * 100) : 0;
+    return '<div onclick="incSumZone(this.getAttribute(\'data-z\'))" data-z="'+esc(z.name)+'" title="'+esc(z.name)+': '+esc(fmtCur(v))+' ('+pct(v, D.total)+'%) · sales reps '+esc(fmtCur(z.pay))+' · ZM '+esc(fmtCur(z.zm))+'" style="display:grid;grid-template-columns:110px 1fr 130px;align-items:center;gap:12px;padding:5px 0;cursor:pointer;">'
+      + '<span style="font-size:12px;font-weight:600;color:'+NAVY+';white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'+esc(zoneParts(z.name)[0])+'</span>'
+      + '<div style="height:12px;background:#F2F4F8;border-radius:0 4px 4px 0;"><div style="height:100%;width:'+w.toFixed(1)+'%;background:'+PURPLE+';border-radius:0 4px 4px 0;"></div></div>'
+      + '<span style="font-size:12px;font-family:\'DM Mono\',monospace;color:'+INK+';text-align:right;white-space:nowrap;">'+fmtCur(v)+' <span style="color:'+MUTED+';">'+pct(v, D.total)+'%</span></span></div>';
+  }).join('');
+  var zonesCard = '<div id="incSumZms" style="'+card+'overflow:clip;">'
+    + '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:14px 16px;border-bottom:1px solid #DCE3EE;">'
+      + '<span style="font-size:14px;font-weight:700;color:'+NAVY+';margin-right:6px;">Zonal managers</span>'
+      + '<input type="search" value="'+esc(S.zq || '')+'" oninput="incSumZSearch(this.value)" placeholder="Search zonal manager" aria-label="Search zonal manager" style="'+ctl+'width:200px;">'
+      + '<select onchange="incSumSet(\'zelig\', this.value)" aria-label="Eligibility" style="'+ctl+'">'
+        + [['elig','Eligible only'],['all','All managers'],['not','Not eligible']].map(function(o){ return '<option value="'+o[0]+'"'+(zElig === o[0] ? ' selected' : '')+'>'+o[1]+'</option>'; }).join('')+'</select>'
+      + '<span style="flex:1;"></span>'
+      + '<span style="font-size:11.5px;color:'+MUTED+';"><span id="incSumZCount">'+zShown+'</span> managers · '+nZmElig+' of '+zAll.length+' eligible · ZM incentive <span style="color:'+INK+';font-family:\'DM Mono\',monospace;">'+fmtCur(D.zmPay)+'</span></span>'
+    + '</div>'
+    + '<div style="padding:8px 16px;font-size:11.5px;color:'+MUTED+';border-bottom:1px solid #EEF2F7;">Their own incentive on the zone\'s GP ('+INC_RATES.zm.t1+'% / '+INC_RATES.zm.t2+'%), separate from the reps\'.</div>'
+    + '<table style="width:100%;border-collapse:collapse;table-layout:fixed;"><thead><tr>'
+      + zTh('name','Zonal manager',0,'26%') + zTh('zone','Zone',0,'24%') + '<th class="incs-th" style="position:static;text-align:left;width:12%;">Status</th>'
+      + zTh('tgt','Zone target GP',1,'12%') + zTh('fin',(_incUnitOn() && INC_UNIT_PARTS[S.part] ? 'Final ' + INC_UNIT_PARTS[S.part].units : 'Final GP'),1,'12%') + zTh('inc','ZM incentive',1,'14%','color:'+PURPLE+';')
+    + '</tr></thead><tbody>' + (zBody || '<tr><td colspan="6" style="padding:32px;text-align:center;color:'+MUTED+';font-size:12px;">No zonal managers match these filters.</td></tr>') + '</tbody></table>'
+    + '<div style="padding:9px 16px;font-size:11px;color:'+MUTED+';border-top:1px solid #EEF2F7;">Click a zonal manager to see the zone\'s performance, deductions, how the ZM incentive was worked out, and the zone\'s team.</div>'
+    + '<div style="border-top:1px solid '+LINE+';"><div style="max-width:820px;padding:16px 18px 18px;"><div class="incs-grp" style="margin-bottom:8px;">Payout by zone (reps + ZM) · click a bar to see its reps</div>'+(bars || '<div style="font-size:11.5px;color:'+MUTED+';">No zones.</div>')+'</div></div>'
+  + '</div>';
+  var note = '<div style="font-size:10.5px;color:'+MUTED+';margin-top:14px;">Figures come straight from the Calculation tab (same GP, targets, deductions, fees and rates) for '+partLabel(S.part)+'. Only eligible reps with an incentive above zero count towards the total. The top-bar filters apply here too.</div>';
+  return '<div style="padding:18px 24px 32px;">' + css + head + access + kpis + repsCard + zonesCard + note + '</div>';
+}
+
+// The Summary as a CSV file: the same figures as the screen (current Core / Cross choice and quarter)
+function incSumExport(){ _incOwnFilters(function(){ _incWithData(_incFrozenFor(_incSumQuarter().q.key), _incSumExportOne); }); }
+function _incSumExportOne(){
+  var S = _incSum(), pq = _incSumQuarter().q, period = pq;
+  var keep = { reportView:state.reportView, dateFrom:state.dateFrom, dateTo:state.dateTo };
+  state.reportView = 'Monthly'; state.dateFrom = period.months[0]; state.dateTo = period.months[period.months.length - 1];
+  window._incModel = null;
+  try { _incentivePageInner(true); } finally { state.reportView = keep.reportView; state.dateFrom = keep.dateFrom; state.dateTo = keep.dateTo; }
+  var M = window._incModel; window._incModel = null;
+  if (!M) { alert('The figures are still loading. Try again in a moment.'); return; }
+  var D = _incSumData(M, S.part), cur = state.currency;
+  function amt(v){ return v == null ? '' : (cur === 'USD' ? v / state.rate : v).toFixed(2); }
+  function q(v){ v = v == null ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+  var part = _incPartName(S.part);
+  var L = [];
+  function row(a){ L.push(a.map(q).join(',')); }
+  row(['Incentive payout summary']);
+  row(['Quarter', period.label + ' (' + period.months[0] + ' – ' + period.months[period.months.length - 1] + ')']);
+  if (period.key === pq.key) row(['Paid in', pq.payLabel]);
+  var LK = incLock[pq.key]; if (LK) row(['Status', LK.frozen ? 'Locked - data frozen ' + _incDate(LK.frozen.frozenAt) : LK.locked ? 'Lock due ' + _incDate(LK.lockAt) + ' (not frozen yet)' : 'Open - locks ' + _incDate(LK.lockAt)]);
+  row(['Part', part]); row(['Currency', cur + (cur === 'USD' ? ' (1 USD = ' + state.rate + ' INR)' : '')]);
+  row(['Generated', new Date().toLocaleString('en-GB')]);
+  row([]);
+  row(['Total incentive payable', amt(D.total)]); row(['Sales reps', amt(D.repPay)]); row(['Zone managers', amt(D.zmPay)]);
+  row(['Eligible sales reps', D.nElig]); row(['Not eligible', D.reps.length - D.nElig]); row(['Reps being paid', D.nPaid]);
+  row(['Average per eligible rep', D.nElig ? amt(D.repPay / D.nElig) : '']);
+  row([]);
+  row(['Zone', 'Reps', 'Eligible', 'Not eligible', 'Sales reps incentive', 'ZM incentive', 'Zone total', 'Share %']);
+  D.zones.slice().sort(function(a, b){ return (b.pay + b.zm) - (a.pay + a.zm); }).forEach(function(z){
+    row([z.name, z.reps, z.elig, z.reps - z.elig, amt(z.pay), amt(z.zm), amt(z.pay + z.zm), D.total > 0 ? ((z.pay + z.zm) / D.total * 100).toFixed(1) : '0.0']);
+  });
+  row([]);
+  var single = S.part !== 'all';
+  row(['Sales rep', 'Zone', 'Eligible', 'GP achieved', 'Target GP'].concat(single ? ['GP%', 'Rate %'] : _incParts().reduce(function(o, k){ var n = _incPartName(k); return o.concat([n + ' GP%', n + (_incUnitOn() && INC_UNIT_PARTS[k] ? ' rate ₹/' + INC_UNIT_PARTS[k].unit : ' rate %'), n + ' incentive']); }, [])).concat([(_incUnitOn() && INC_UNIT_PARTS[S.part] ? 'Final ' + INC_UNIT_PARTS[S.part].units : 'Final GP'), 'Total incentive']));
+  D.reps.slice().sort(function(a, b){ return a.elig !== b.elig ? (a.elig ? -1 : 1) : b.pay - a.pay || a.name.localeCompare(b.name); }).forEach(function(r){
+    var mid = single ? [r.ach == null ? '' : r.ach, r.elig && r.rate != null ? r.rate : '']
+      : _incParts().reduce(function(o, k){ var P = r.parts[k] || {}; return o.concat([P.ach == null ? '' : P.ach, P.elig && P.rate != null ? P.rate : '', P.elig ? amt(P.inc) : '']); }, []);
+    row([r.name, r.zone, r.elig ? 'Yes' : 'No', amt(r.gp), r.noTarget ? '' : amt(r.tgt)].concat(mid).concat([r.finUnit ? (r.fin == null ? '' : Math.round(r.fin * 100) / 100) : amt(r.fin), amt(r.pay)]));
+  });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['﻿' + L.join('\n')], { type:'text/csv' }));
+  a.download = 'Incentive Summary ' + period.label + ' ' + part + ' ' + cur + '.csv';
+  document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+
+// Rep numbers for the months of one quarter, the same as the Incentive table shows with no filters
+function _incCaptureQuarter(months){
+  var keep = { reportView:state.reportView, dateFrom:state.dateFrom, dateTo:state.dateTo, filterLobs:state.filterLobs, filterZones:state.filterZones,
+    filterReps:state.filterReps, filterRegions:state.filterRegions, filterGl:state.filterGl };
+  var cap;
+  try {
+    state.reportView = 'Monthly'; state.dateFrom = months[0]; state.dateTo = months[months.length - 1];
+    state.filterLobs = INC_RUN_LOBS.slice(); state.filterZones = []; state.filterReps = []; state.filterRegions = []; state.filterGl = [];
+    computeFilteredRepsRaw();
+    window._incCapture = []; window._incForceOpen = true;
+    try { tableRows(); } finally { cap = window._incCapture; window._incCapture = null; window._incForceOpen = false; }
+  } finally {
+    Object.keys(keep).forEach(function(k){ state[k] = keep[k]; });
+    computeFilteredRepsRaw();
+  }
+  return cap || [];
+}
+function _incBuildRun(q, held){
+  var cap = _incCaptureQuarter(q.months);
+  var reps = cap.filter(function(c){ return c.isRep && !c.isBranch && !_incIsZmSelf(c.name); });   // ZM's own rep row: not paid as a rep
+  if (!reps.length) throw new Error('No sales reps found for ' + q.label);
+  var inQ = {}; q.months.forEach(function(m){ inQ[m] = true; });
+  var repByName = {}; reps.forEach(function(r){ repByName[r.name] = r; });
+  var pgp = { core:{}, cross:{}, tank:{}, other:{} }, ships = {}, unassignedGp = 0, unassignedRows = 0;
+  var rank = { fl:1, unpaid:2, late:3 };
+  allDrillRows.forEach(function(row){
+    if (!inQ[row._ml] || INC_RUN_LOBS.indexOf(row.lob) === -1) return;
+    var g = row.g || 0;
+    var r = row._dn && repByName[row._dn];
+    if (!r) { unassignedGp += g; unassignedRows++; return; }
+    var part = _incRunPart(row.lob);
+    pgp[part][r.name] = (pgp[part][r.name] || 0) + g;
+    var s = row.shipmentNo && row.shipmentNo !== '—' ? _incShipKey(row.shipmentNo) : '';
+    var key = (s || 'NOREF:' + row._ml) + '|' + part + '|' + r.name;
+    var x = ships[key] || (ships[key] = { s:s, rep:r.name, zone:r.zone || 'Cross Sales', part:part, month:row._ml, gp:0, q:0, customer:row.customer || '', why:null });
+    x.gp += g;
+    if (INC_UNIT_PARTS[part]) x.q += INC_UNIT_PARTS[part].qty(row);   // kgs (Air) / TEUs (Tank)
+    var why = _incRmReason(row);
+    if (why && (!x.why || rank[why] < rank[x.why])) x.why = why;
+  });
+  // Shipments held by earlier runs: how they stand in today's data
+  var now = {};
+  allDrillRows.forEach(function(row){
+    if (!row.shipmentNo || row.shipmentNo === '—') return;
+    var k = _incShipKey(row.shipmentNo) + '|' + _incRunPart(row.lob);
+    var why = _incRmReason(row), n = now[k] || (now[k] = { why:null });
+    if (why && (!n.why || rank[why] < rank[n.why])) n.why = why;
+  });
+  var recheck = {};
+  held.forEach(function(h){ recheck[h.key] = now[h.s + '|' + h.part] || { missing:true }; });
+  var spGp = 0;
+  var repsOut = reps.map(function(r){
+    var gp = sum(r.gp), tgt = sum(r.tgt);
+    function G(k){ return pgp[k][r.name] || 0; }
+    // Incentive Targets tab, when set for this quarter
+    var T = _incTargetFor('rep', r.name, q.key.slice(0, 4), +q.key.slice(-1));
+    if (T !== null) tgt = T;
+    spGp += gp;
+    // Other (GENERAL …) takes whatever the rep's GP has beyond Core, Air and Tank, so every rupee is in one part
+    return { rep:r.name, zone:r.zone || 'Cross Sales', noTarget:!!r.noTarget && !(T > 0), core:{ gp:G('core'), tgt:tgt }, cross:{ gp:G('cross'), tgt:tgt },
+             tank:{ gp:G('tank'), tgt:tgt }, other:{ gp:gp - G('core') - G('cross') - G('tank'), tgt:tgt } };
+  });
+  return {
+    action:'incentiveRunSave', quarter:q.key, label:q.label, months:q.months, mode:'trial',
+    asOn:incOutMeta && incOutMeta.asOn, arPaidDocs:incOutMeta ? incOutMeta.paidDocs : 0,
+    by:currentUser ? { name:currentUser.name || '', email:currentUser.email || '' } : null,
+    rules:{ lobs:INC_RUN_LOBS, minAchv:INC_MIN_ACHV, feePct:INC_MGMT_FEE_PCT, lateDays:(incOutMeta && incOutMeta.lateDays) || 30, rates:INC_RATES, coreLobs:INC_CORE_LOBS, surplusBar:_incSurplusOn() ? INC_SURPLUS_BAR : null,
+           unitParts:{ cross:{ unit:'kg', per:INC_UNIT_PARTS.cross.per, minAchv:INC_UNIT_MIN_ACHV, eligOn:'core' }, tank:{ unit:'TEU', per:INC_UNIT_PARTS.tank.per, minAchv:INC_UNIT_MIN_ACHV, eligOn:'core' } } },
+    reps:repsOut, ships:Object.keys(ships).map(function(k){ var x = ships[k]; x.gp = Math.round(x.gp * 100) / 100; x.q = Math.round(x.q * 100) / 100; return x; }),
+    recheck:recheck, checks:{ spGp:spGp, unassignedGp:unassignedGp, unassignedRows:unassignedRows }
+  };
+}
+
+
+
 /* ====================== ACCOUNTS RECEIVABLE ====================== */
 // Customer outstanding from the AR sheet (pushed by apps-script/arSync.gs).
 // One row per sheet line with a non-zero Outstanding:
@@ -8263,6 +10121,7 @@ function tableRows(){
     // computed further up from a FLAT monthly target x number of columns, so for a rep who joined (or left) inside the range
     // the row said e.g. "Target 300" while its Achievement % was measured against 700. The monthly cells already used dispTgt.
     achFy = sum(tgtArr) > 0 ? Math.round(sum(dispGp) / sum(tgtArr) * 100) : 0;
+    if (window._incCapture) window._incCapture.push({ name:e.name, initials:e.initials, avatarBg:e.avatarBg, isRep:isRep, isGrand:!!isGrand, isZone:!!(isZone && !isGrand), noTarget:!!(isRep && !e.tgt), isBranch:!!e.isBranch, zone:e.zone, joinDate:e.joinDate, exitDate:e.exitDate, gp:dispGp.slice(), tgt:tgtArr.slice() });
 
     function metric(label, indent, type, color, vals, fy, toggleType, repInfo, drillName){
       // drillName (optional): full metric name sent to the drill-down / used as its title when the row's
@@ -9447,7 +11306,7 @@ function topbarHash(){
     state.weeklyDropOpen+'|'+state.quarterDropOpen+'|'+state.qyrDropOpen+'|'+state.yearTypeDropOpen+'|'+
     state.filtersOpen+'|'+state.filterLobDropOpen+'|'+state.filterRepDropOpen+'|'+state.filterZoneDropOpen+'|'+
     state.rateEditing+'|'+JSON.stringify(state.filterLobs)+'|'+JSON.stringify(state.filterReps)+'|'+JSON.stringify(state.filterZones||[])+'|'+
-    state.selectedQuarter;
+    state.selectedQuarter+(state.page==='incentive' ? '|inc:'+state.incView : '')+(state.page==='incentive' ? '|incf:'+JSON.stringify(state.incF||{}) : '');
 }
 
 var _renderScheduled = false;
@@ -9532,7 +11391,7 @@ function render(){
   computeFilteredRepsRaw();
   buildZoneAggregates(); // pre-compute once per render, used by grandEntity/zoneEntity
   // Skip model() on insight pages — they don't use it, saves CPU
-  var M = (state.page==='customers'||state.page==='agents'||state.page==='tradelane'||state.page==='usage'||state.page==='teams'||state.page==='admin'||state.page==='finance'||state.page==='op'||state.page==='ar') ? null : model();
+  var M = (state.page==='customers'||state.page==='agents'||state.page==='tradelane'||state.page==='usage'||state.page==='teams'||state.page==='admin'||state.page==='finance'||state.page==='op'||state.page==='ar'||state.page==='incentive'||state.page==='incdemo') ? null : model();
   var app=document.getElementById('app');
   if(!app.querySelector('aside')){
     app.innerHTML = sidebar()
@@ -9566,6 +11425,7 @@ function render(){
     : state.page==='finance' ? financePage()
     : state.page==='op' ? opPage()
     : state.page==='ar' ? arPage()
+    : state.page==='incentive' ? incentivePage()
     : '<div style="padding:20px 24px 32px;">'+(state.page==='leaderboard'?'':((state.reportView==='Weekly'||state.reportView==='Quarterly'||state.reportView==='Yearly') ? '' : kpiRow(M)))+(state.page==='leaderboard'?leaderboard():salesTable(M))+'</div>';
   if(state.page==='teams'){ mainEl.style.overflow='hidden'; mainEl.style.padding='0'; mainEl.style.display='flex'; mainEl.style.flexDirection='column'; } else { mainEl.style.overflow=''; mainEl.style.padding=''; mainEl.style.display=''; mainEl.style.flexDirection=''; }
   console.log('[PERF] mainEl.innerHTML took', (performance.now()-_tHtml).toFixed(1)+'ms');
@@ -9592,6 +11452,7 @@ function renderKeepTopbar(){
     : state.page==='finance' ? financePage()
     : state.page==='op' ? opPage()
     : state.page==='ar' ? arPage()
+    : state.page==='incentive' ? incentivePage()
     : '<div style="padding:20px 24px 32px;">'+(state.page==='leaderboard'?'':((state.reportView==='Weekly'||state.reportView==='Quarterly'||state.reportView==='Yearly') ? '' : kpiRow(M)))+(state.page==='leaderboard'?leaderboard():salesTable(M))+'</div>';
   var drawerEl=document.getElementById('drawer-slot');
   if(drawerEl) drawerEl.innerHTML=drawer()+feedbackModal()+orgEditModal();
@@ -10872,6 +12733,9 @@ document.addEventListener('click', function(ev){
     // Accounts Receivable opens in INR; the previous currency comes back on leaving
     if (state.page === 'ar' && _prevPage !== 'ar') { state._curBeforeAr = state.currency; state.currency = 'INR'; }
     else if (state.page !== 'ar' && _prevPage === 'ar' && state._curBeforeAr) { state.currency = state._curBeforeAr; state._curBeforeAr = null; }
+    // Incentive opens in the Quarterly view; the previous view comes back on leaving
+    if (state.page === 'incentive' && _prevPage !== 'incentive') { state._viewBeforeInc = state.reportView; state.reportView = 'Quarterly'; }
+    else if (state.page !== 'incentive' && _prevPage === 'incentive' && state._viewBeforeInc) { state.reportView = state._viewBeforeInc; state._viewBeforeInc = null; }
     // Clear admin search when navigating away
     if(state.adminSearch) { state.adminSearch = ''; }
     render();
@@ -11601,6 +13465,13 @@ document.addEventListener('click', function(ev){
     render();
   }
   else if(act==='toggleViewDrop'){ ev.stopPropagation(); state.viewDropOpen=!state.viewDropOpen; render(); positionViewDrop(); }
+  else if(act==='setView' && state.page==='incentive'){
+    // Incentive has its own Quarterly / Yearly choice; the other pages' view and months stay as they were
+    ev.stopPropagation();
+    state.incView = el.getAttribute('data-val') === 'Yearly' ? 'Yearly' : 'Quarterly';
+    state.viewDropOpen = false;
+    render();
+  }
   else if(act==='setView'){
     ev.stopPropagation();
     var v = el.getAttribute('data-val');

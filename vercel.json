@@ -2,7 +2,8 @@
   "version": 2,
   "functions": {
     "api/mongo-batch.js": {
-      "maxDuration": 120
+      "maxDuration": 120,
+      "includeFiles": "index.html"
     }
   },
   "rewrites": [
@@ -24,6 +25,12 @@
           "value": "same-origin-allow-popups"
         }
       ]
+    }
+  ],
+  "crons": [
+    {
+      "path": "/api/mongo-batch?action=incentiveLockCheck",
+      "schedule": "35 18 * * *"
     }
   ]
 }
