@@ -2672,11 +2672,14 @@ async function computeBothPendency(db) {
     const normDis = normalizeName(display);
     for (const key of [normRaw, normDis]) {
       if (!key) continue;
-      // Prefer real zone over Unassigned — FY26 takes priority
+      // Prefer real zone over Unassigned — the CURRENT FY (FY27) takes
+      // priority. Preferring FY26 filed reps whose zone was renamed for FY27
+      // (e.g. INZ07 Sudip Mazumder -> INZ07 Tapan Sengupta) under an old zone
+      // that no longer exists in Sales Performance's zone list.
       const existingZone = repZoneMap[key];
       const existingIsReal = existingZone && existingZone !== 'Unassigned';
       const newIsReal = zone && zone !== 'Unassigned';
-      if (!existingZone || (isFY26 && newIsReal) || (!existingIsReal && newIsReal)) {
+      if (!existingZone || (!isFY26 && newIsReal) || (!existingIsReal && newIsReal)) {
         repZoneMap[key]    = zone;
         repDisplayMap[key] = display;
       }
@@ -3190,6 +3193,10 @@ module.exports = async function handler(req, res) {
             if (copy.lobData['ISOTANK IMPORT']) oceanOnly['ISOTANK IMPORT'] = copy.lobData['ISOTANK IMPORT'];
             if (copy.lobData['AIR EXPORT'])     oceanOnly['AIR EXPORT']     = copy.lobData['AIR EXPORT'];
             if (copy.lobData['AIR IMPORT'])     oceanOnly['AIR IMPORT']     = copy.lobData['AIR IMPORT'];
+            // GENERAL is one of the page's LOB filter options too — dropping it
+            // made every Sales cell leave out General jobs while the drill-through
+            // (built from all job rows) included them (e.g. 176 vs 179).
+            if (copy.lobData['GENERAL'])        oceanOnly['GENERAL']        = copy.lobData['GENERAL'];
             copy.lobData = oceanOnly;
           }
         }

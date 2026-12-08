@@ -202,7 +202,8 @@ var SAR_LOGO_URI = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJ0AAABqCAYAAA
 // Bump this whenever aggregation/data logic changes — invalidates all
 // existing browser caches instantly, even though MongoDB data itself
 // hasn't changed (so the meta-timestamp check alone wouldn't catch it).
-var CACHE_VERSION = 'ocean-v166';
+var AR_DEFAULT_GL = ['TPY Receivable','OVR Receivable','LEG Receivable','STN Receivable','DIP Receivable','CGN Receivable'];
+var CACHE_VERSION = 'ocean-v168';
 
 // ── Ocean Zone→Region map (from Ocean Mapping sheet) ─────────────────────────
 // Used by Regional Manager RLS to filter reps by region.
@@ -467,8 +468,9 @@ function _showDashboardBody() {
     setTimeout(function(){
       if (!allPendencyDrillRows) {
         fetchOpData(function(){
-          // If user is on OP/FP in weekly view, re-render with the now-loaded data
-          if ((state.page === 'op' || state.page === 'finance') && state.reportView === 'Weekly') {
+          // If user is on OP/FP, re-render with the now-loaded data — in every
+          // view, so the table never shows older numbers than its drill-through
+          if (state.page === 'op' || state.page === 'finance') {
             render();
           }
         }, false);
@@ -1485,7 +1487,10 @@ function prefetchCustomerRanges() {
 var fetchFinanceData  = makeFetcher('finance',   'finance',   function(d){ financeData  = d; financeDataReady  = true; });
 var fetchOpData = makeFetcher('op', 'op', function(d){ opData = d; opDataReady = true; if (d.allDrillJobRows) { allPendencyDrillRows = d.allDrillJobRows;
     _pendencyDrillCache = {}; // clear stale cache when fresh drill rows arrive
-    delete d.allDrillJobRows; } });
+    delete d.allDrillJobRows;
+    // Fresh drill rows must always be matched by a fresh table
+    if (state.page === 'op' || state.page === 'finance') setTimeout(render, 0);
+  } });
 
 // ── Agent Insights fetch (mirrors customer fetch pattern) ─────────────────────
 var _agentCache = {};
@@ -1848,6 +1853,8 @@ var state = { page:'sales', currency:'USD', reportView:'Monthly', viewDropOpen:f
   custRepFilter:  [],   // checked rep names ([]=all)
   custFilterDraft: {},  // draft selections before Apply
   filterReps: [],   // empty = All Reps; else array of selected rep names
+  filterGl: AR_DEFAULT_GL.slice(), arTypes: [],   // AR page GL Group Name filter; empty = all
+  arLobs: [],                        // AR page LOB cards (multi-select); empty = all LOBs
   filterZones: [],   // empty = All Zones; else array of selected zone names
     filterRegions: []  // empty = All Regions; else array of selected region names
 };
@@ -2220,7 +2227,8 @@ function syncDateRangeToData(){
   state.dateFrom = defaultFrom;
   state.dateTo   = defaultTo;
   if (!state.weeklyMonth || months26.indexOf(state.weeklyMonth) < 0) {
-    state.weeklyMonth = months26[months26.length - 1];
+    // Current month when it has data, not the last month with any data
+    state.weeklyMonth = months26.indexOf(curMonLabel) >= 0 ? curMonLabel : months26[months26.length - 1];
   }
 }
 
@@ -3139,10 +3147,10 @@ function topbar(){
       +(['usage','teams','admin','org'].indexOf(state.page) >= 0 ? '' : '</div>'))
       // Rate — hidden on non-data pages
       +(['usage','teams','admin','org'].indexOf(state.page) >= 0 ? '' : '<div style="display:flex;align-items:center;gap:5px;font-size:11px;color:#9AAFC8;font-weight:600;flex-shrink:0;white-space:nowrap;background:#FFFFFF;border-radius:999px;padding:7px 13px;box-shadow:'+pillShadow+';">Rate '+rateEl+'</div>')
-      // Filters — only on Sales Performance (sales page). Hidden entirely
-      // for Sales Rep, since RLS already locks them to only their own
-      // data — no filter selection could ever change what they see.
-      +(state.page === 'incdemo' ? _incDemoFilterBar() : state.page === 'incentive' ? _incFilterBar() : ['admin','usage','org','teams','ar','incdemo'].indexOf(state.page) >= 0 || (currentUser && (currentUser.role||'').toLowerCase().trim()==='sales rep') ? '' : (function(){
+      // Filters — Sales Rep gets an LOB-only panel (no region/zone/rep: RLS
+      // already limits them to their own data) and no button on Customers/
+      // Agents/Tradelane, which have no LOB filter.
+      +(state.page === 'incdemo' ? _incDemoFilterBar() : state.page === 'incentive' ? _incFilterBar() : ['admin','usage','org','teams','ar','incdemo'].indexOf(state.page) >= 0 || ((currentUser && (currentUser.role||'').toLowerCase().trim()==='sales rep') && ['customers','agents','tradelane'].indexOf(state.page) >= 0) ? '' : (function(){
         var _isInsightPg = ['customers','agents','tradelane'].indexOf(state.page) >= 0;
         var activeCount = (_isInsightPg ? 0 : state.filterLobs.length) + state.filterReps.length + (state.filterZones||[]).length + (state.filterRegions||[]).length;
         var isFOpen = state.filtersOpen;
@@ -3217,17 +3225,18 @@ function topbar(){
           // hidden on all three insight pages, same as before.
           var _isInsightPage = ['customers','agents','tradelane'].indexOf(state.page) >= 0;
 
-          var lobSection = _isInsightPage ? '' : sectionHeader('LOBs', state.filterLobs.length, lobOpen, 'toggleFilterLobDrop')
+          var lobSection = _isInsightPage ? '' : sectionHeader('LOBs', state.filterLobs.length, lobOpen, 'toggleFilterLobDrop').replace('>All LOBs<', state.filterLobNone ? '>No LOBs selected<' : '>All LOBs<')
             + (lobOpen ? '<div style="border:1.5px solid #E3E9F2;border-top:none;border-radius:0 0 9px 9px;margin-top:-2px;padding:6px;">'
                 + searchBox('lob-search-input', 'Search LOBs…')
                 + '<div id="lob-checklist" style="max-height:180px;overflow-y:auto;">'
-                  + checkRow('All LOBs', state.filterLobs.length===0, 'filterLobAll', '')
-                  + LOB_KEYS.map(function(k){ return checkRow(LOB_LABELS[k], state.filterLobs.indexOf(k)>-1, 'toggleFilterLob', k); }).join('')
+                  + checkRow('All LOBs', lobAllTicked(LOB_KEYS), 'filterLobAll', '')
+                  + LOB_KEYS.map(function(k){ return checkRow(LOB_LABELS[k], lobTicked(k), 'toggleFilterLob', k); }).join('')
                   + '<div class="filter-no-match" style="display:none;padding:14px 10px;text-align:center;font-size:11.5px;color:#9AAFC8;">No matching LOBs</div>'
                 + '</div>'
               + '</div>' : '');
 
-          var repSection = sectionHeader('Reps', state.filterReps.length, repOpen, 'toggleFilterRepDrop')
+          var _isSalesRepF = (currentUser && (currentUser.role||'').toLowerCase().trim()==='sales rep'); // Sales Rep: LOB filter only
+          var repSection = _isSalesRepF ? '' : sectionHeader('Reps', state.filterReps.length, repOpen, 'toggleFilterRepDrop')
             + (repOpen ? '<div style="border:1.5px solid #E3E9F2;border-top:none;border-radius:0 0 9px 9px;margin-top:-2px;padding:6px;">'
                 + searchBox('rep-search-input', 'Search reps…')
                 + '<div id="rep-checklist" style="max-height:180px;overflow-y:auto;">'
@@ -3291,7 +3300,7 @@ var regionSection = sectionHeader('Regions', _frPanel.length, regionOpen, 'toggl
 var zoneSection = sectionHeader('Zones', (state.filterZones||[]).length, zoneOpen, 'toggleFilterZoneDrop')
             + (zoneOpen ? '<div style="border:1.5px solid #E3E9F2;border-top:none;border-radius:0 0 9px 9px;margin-top:-2px;padding:6px;">'                + '<div id="zone-checklist" style="max-height:180px;overflow-y:auto;">'                  + checkRow('All Zones', (state.filterZones||[]).length===0, 'filterZoneAll', '')                  + allZoneNames.map(function(z){ return checkRow(z, (state.filterZones||[]).indexOf(z)>-1, 'toggleFilterZone', z); }).join('')                + '</div>'              + '</div>' : '');
 
-          _dropdownPanels += '<div id="filters-drop" data-stop="1" style="position:fixed;background:#FFFFFF;border-radius:14px;box-shadow:0 12px 36px rgba(13,43,94,0.2),0 0 0 1px rgba(13,43,94,0.07);z-index:9999;width:280px;padding:16px;pointer-events:auto;">'            +'<div style="font-size:10px;font-weight:800;letter-spacing:0.08em;color:#97A1B2;text-transform:uppercase;margin-bottom:12px;">Filters</div>'            +'<div style="display:flex;flex-direction:column;gap:8px;">'+lobSection+(_isZonalMgr?'':regionSection)+(_isZonalMgr?'':zoneSection)+repSection+'</div>'            +'<div style="height:1px;background:#EEF2F8;margin:14px 0 12px;"></div>'            +'<div style="display:flex;align-items:center;justify-content:space-between;">'              +'<button data-act="filterResetAll" style="background:none;border:none;color:#94A3B8;font-size:12px;font-weight:600;cursor:pointer;padding:6px 4px;">Reset all</button>'              +'<button data-act="toggleFiltersDrop" style="background:linear-gradient(135deg,'+BRAND_A1+','+BRAND_A2+');border:none;border-radius:999px;color:#fff;font-size:12px;font-weight:700;padding:8px 20px;cursor:pointer;">Done</button>'            +'</div>'          +'</div>';
+          _dropdownPanels += '<div id="filters-drop" data-stop="1" style="position:fixed;background:#FFFFFF;border-radius:14px;box-shadow:0 12px 36px rgba(13,43,94,0.2),0 0 0 1px rgba(13,43,94,0.07);z-index:9999;width:280px;padding:16px;pointer-events:auto;">'            +'<div style="font-size:10px;font-weight:800;letter-spacing:0.08em;color:#97A1B2;text-transform:uppercase;margin-bottom:12px;">Filters</div>'            +'<div style="display:flex;flex-direction:column;gap:8px;">'+lobSection+((_isZonalMgr||_isSalesRepF)?'':regionSection)+((_isZonalMgr||_isSalesRepF)?'':zoneSection)+repSection+'</div>'            +'<div style="height:1px;background:#EEF2F8;margin:14px 0 12px;"></div>'            +'<div style="display:flex;align-items:center;justify-content:space-between;">'              +'<button data-act="filterResetAll" style="background:none;border:none;color:#94A3B8;font-size:12px;font-weight:600;cursor:pointer;padding:6px 4px;">Reset all</button>'              +'<button data-act="toggleFiltersDrop" style="background:linear-gradient(135deg,'+BRAND_A1+','+BRAND_A2+');border:none;border-radius:999px;color:#fff;font-size:12px;font-weight:700;padding:8px 20px;cursor:pointer;">Done</button>'            +'</div>'          +'</div>';
           return btnHtml;
         }
         return btnHtml;
@@ -5080,6 +5089,9 @@ function tradelanePivotTable(lobData, activeLob, brandC, filterLobs, effectiveRe
 /* ====================== FINANCE PENDENCY ====================== */
 function pendencyPage(data, title, pendingLabel, doneLabel, brandColor, showJobOwners, lockType){
   var d = data;
+  // LOB filter, read up front: the weekly indexes below are built before the
+  // original `var _flobs` line further down and saw it as undefined (ignored).
+  var _flobs = state.filterLobs && state.filterLobs.length > 0 ? state.filterLobs : null;
   var isWeekly = state.reportView === 'Weekly';
   var isQuarterly = state.reportView === 'Quarterly';
   var isYearly = state.reportView === 'Yearly';
@@ -5148,15 +5160,20 @@ function pendencyPage(data, title, pendingLabel, doneLabel, brandColor, showJobO
       }
       // Derive ISO week from the correct primary date
       // Use ETD for export-type rows, ETA for import-type rows — same as server
-      var lob = (row.lob || '').toUpperCase();
-      var isImport = lob.indexOf('IMPORT') >= 0;
-      var rawDate = isImport
-        ? (row.etaDischarge || row.etdLoading || row.jobDate || '')
-        : (row.etdLoading  || row.etaDischarge || row.jobDate || '');
-      if (!rawDate) return;
-      var d = new Date(rawDate);
-      if (isNaN(d)) return;
-      var wk = getISOWeek(d).key;
+      // Week from the server (_wk), the same week the drill-through filters on
+      // (new Date() misread DD/MM/YYYY dates and skipped leg-date fallbacks)
+      var wk = row._wk;
+      if (!wk) {
+        var lob = (row.lob || '').toUpperCase();
+        var isImport = lob.indexOf('IMPORT') >= 0;
+        var rawDate = isImport
+          ? (row.etaDischarge || row.etdLoading || row.jobDate || '')
+          : (row.etdLoading  || row.etaDischarge || row.jobDate || '');
+        if (!rawDate) return;
+        var d = new Date(rawDate);
+        if (isNaN(d)) return;
+        wk = getISOWeek(d).key;
+      }
       if (!_wkSet[wk]) return;
       if (!_weeklyPendencyIndex[repName]) _weeklyPendencyIndex[repName] = {};
       if (!_weeklyPendencyIndex[repName][wk]) _weeklyPendencyIndex[repName][wk] = { pending:0, done:0 };
@@ -5471,7 +5488,7 @@ function pendencyPage(data, title, pendingLabel, doneLabel, brandColor, showJobO
         var dtype = isGrand ? 'grand'
           : (entityName && entityName.indexOf('||') > -1) ? 'jobowner'
           : (entityName === 'Cross Sales') ? 'crosssales'
-          : (zoneGroup === 'Cross Sales') ? 'branch'
+          : (zoneGroup === 'Cross Sales' && !repGroup) ? 'branch' // a rep row under Cross Sales is a rep, not a branch
           : (zoneGroup && zoneGroup.startsWith('branch__')) ? 'branch'
           : isZone ? 'zone' : 'rep';
         if (isYearly && _pFyGroups) {
@@ -5515,7 +5532,7 @@ function pendencyPage(data, title, pendingLabel, doneLabel, brandColor, showJobO
       var gtDtype = isGrand ? 'grand'
         : (entityName && entityName.indexOf('||') > -1) ? 'jobowner'
         : (entityName === 'Cross Sales') ? 'crosssales'
-        : (zoneGroup === 'Cross Sales') ? 'branch'
+        : (zoneGroup === 'Cross Sales' && !repGroup) ? 'branch'
         : (zoneGroup && zoneGroup.startsWith('branch__')) ? 'branch'
         : isZone ? 'zone' : 'rep';
       // Use active column range for GT drill so it matches what the table shows
@@ -5800,8 +5817,9 @@ function financePage(){
       +'<div style="font-size:12px;color:#64748B;font-weight:600;">Loading finance pendency…</div>'
       +'</div>';
   }
-  // Weekly view needs allPendencyDrillRows — show loading if not ready yet
-  if (state.reportView === 'Weekly' && !allPendencyDrillRows) {
+  // Load the job rows with the page in every view (not only Weekly), so the
+  // table and its drill-through always come from the same data load
+  if (!allPendencyDrillRows) {
     if (!_pendencyDrillLoading) {
       _pendencyDrillLoading = true;
       fetch('/api/mongo-batch?action=op').then(function(r){return r.json();}).then(function(d){
@@ -5812,7 +5830,7 @@ function financePage(){
         _pendencyDrillLoading = false; render();
       }).catch(function(){ _pendencyDrillLoading = false; });
     }
-    return '<div style="display:flex;align-items:center;justify-content:center;height:260px;gap:12px;">'      +'<div style="width:18px;height:18px;border:2.5px solid #1D5FCC;border-top-color:transparent;border-radius:50%;animation:spin 0.7s linear infinite;"></div>'      +'<div style="font-size:12px;color:#64748B;font-weight:600;">Loading weekly data…</div>'      +'</div>';
+    return '<div style="display:flex;align-items:center;justify-content:center;height:260px;gap:12px;">'      +'<div style="width:18px;height:18px;border:2.5px solid #1D5FCC;border-top-color:transparent;border-radius:50%;animation:spin 0.7s linear infinite;"></div>'      +'<div style="font-size:12px;color:#64748B;font-weight:600;">Loading job data…</div>'      +'</div>';
   }
   return pendencyPage(financeData, 'Finance Pendency', 'FL Pending Jobs', 'FL Done Jobs', '#1D5FCC', false, 'Financial Lock');
 }
@@ -9349,7 +9367,7 @@ function opPage(){
       +'</div>';
   }
   // Weekly view needs allPendencyDrillRows — fetch directly (bypasses makeFetcher sync trap)
-  if (state.reportView === 'Weekly' && !allPendencyDrillRows) {
+  if (!allPendencyDrillRows) {
     if (!_pendencyDrillLoading) {
       _pendencyDrillLoading = true;
       fetch('/api/mongo-batch?action=op').then(function(r){return r.json();}).then(function(d){
@@ -9358,7 +9376,7 @@ function opPage(){
         render();
       }).catch(function(){ _pendencyDrillLoading = false; });
     }
-    return '<div style="display:flex;align-items:center;justify-content:center;height:260px;gap:12px;">'      +'<div style="width:18px;height:18px;border:2.5px solid #7C3AED;border-top-color:transparent;border-radius:50%;animation:spin 0.7s linear infinite;"></div>'      +'<div style="font-size:12px;color:#64748B;font-weight:600;">Loading weekly data…</div>'      +'</div>';
+    return '<div style="display:flex;align-items:center;justify-content:center;height:260px;gap:12px;">'      +'<div style="width:18px;height:18px;border:2.5px solid #7C3AED;border-top-color:transparent;border-radius:50%;animation:spin 0.7s linear infinite;"></div>'      +'<div style="font-size:12px;color:#64748B;font-weight:600;">Loading job data…</div>'      +'</div>';
   }
   return pendencyPage(opData, 'Operation Pendency', 'OL Pending Jobs', 'OL Done Jobs', '#7C3AED', true, 'Operation Lock');
 }
@@ -10368,7 +10386,7 @@ function salesTable(M){
   if (state.reportView === 'Weekly' && !weekDataLoaded()) {
     if (!_weekDataLoading && !_weekDataFetched) fetchWeekDataIfNeeded(function(){ if(state.reportView==='Weekly') render(); });
     else if (_weekDataFetched && !_weekDataLoading) { _weekDataFetched = false; fetchWeekDataIfNeeded(function(){ if(state.reportView==='Weekly') render(); }); }
-    return '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:80px;gap:14px;"><div class="login-spinner" style="width:36px;height:36px;border-width:3px;"></div><div style="font-size:13px;color:#9AAFC8;font-weight:500;">Loading weekly data…</div></div>';
+    return '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:80px;gap:14px;"><div class="login-spinner" style="width:36px;height:36px;border-width:3px;"></div><div style="font-size:13px;color:#9AAFC8;font-weight:500;">Loading job data…</div></div>';
   }
 
   // Empty state — no data for the selected filter
@@ -12345,20 +12363,24 @@ function computePendencyDrillResult(rep, col, status, lock, type) {
   // Detect week key format e.g. "2026-W29" — convert to month for _month matching
   var isWeekKey = col && /^\d{4}-W\d+$/.test(col);
   var allowedMonths = null;
+  var _wkRangeSet = null; // Weekly Grand Total column: a range of week keys
+  // Weekly view only counts the selected month's jobs — the drill must too
+  var _weeklyMonthSel = state.weeklyMonth || months26[months26.length-1];
   if (isWeekKey) {
-    // Convert ISO week key to month label using allPendencyDrillRows
-    var _wkMonthSet = {};
-    if (allPendencyDrillRows) {
-      allPendencyDrillRows.forEach(function(r){ if (r._wk === col && r._month) _wkMonthSet[r._month] = true; });
-    }
-    allowedMonths = Object.keys(_wkMonthSet).length > 0 ? new Set(Object.keys(_wkMonthSet)) : null;
-    // Also store week key for week-level filtering
+    allowedMonths = new Set([_weeklyMonthSel]);
   } else if (!isFY && !isRange && col) {
     allowedMonths = new Set([col]);
   } else if (isRange) {
     var parts = col.split(':');
-    var fi = FY_ALL.indexOf(parts[1]), ti = FY_ALL.indexOf(parts[2]);
-    if (fi >= 0 && ti >= 0) allowedMonths = new Set(FY_ALL.slice(fi, ti+1));
+    if (/^\d{4}-W\d+$/.test(parts[1] || '')) {
+      var _wks = filteredWeekKeys();
+      var wfi = _wks.indexOf(parts[1]), wti = _wks.indexOf(parts[2]);
+      _wkRangeSet = new Set(wfi >= 0 && wti >= 0 ? _wks.slice(wfi, wti + 1) : _wks);
+      allowedMonths = new Set([_weeklyMonthSel]);
+    } else {
+      var fi = FY_ALL.indexOf(parts[1]), ti = FY_ALL.indexOf(parts[2]);
+      if (fi >= 0 && ti >= 0) allowedMonths = new Set(FY_ALL.slice(fi, ti+1));
+    }
   }
 
   // salesZoneSet: zones that appear in Sales Performance (repsRaw)
@@ -12371,8 +12393,12 @@ function computePendencyDrillResult(rep, col, status, lock, type) {
     repsRawOriginal.forEach(function(r){ if (r.zone) salesZoneSet[r.zone] = true; });
   }
   function isCrossSalesRep(drillRow) {
-    // A row belongs to Cross Sales if its zone is not a known Sales Performance zone
-    return !salesZoneSet[drillRow._zone];
+    // Cross Sales = genuinely unmapped (Unassigned/empty zone) — the SAME rule
+    // the table uses. Checking "zone not in Sales Performance's zone list"
+    // made the drill disagree whenever a mapped zone's name differs between
+    // financial years (e.g. INZ07 Sudip Mazumder vs INZ07 Tapan Sengupta).
+    var z = drillRow._zone;
+    return !z || z === 'Unassigned' || z === 'Unspecified';
   }
 
   var repNorm = normalizeName(rep);
@@ -12409,6 +12435,7 @@ function computePendencyDrillResult(rep, col, status, lock, type) {
     if (allowedMonths && !allowedMonths.has(r._month)) continue;
     // Week key filter — for weekly view, further restrict to the specific week
     if (isWeekKey && r._wk !== col) continue;
+    if (_wkRangeSet && !_wkRangeSet.has(r._wk)) continue;
 
     // Entity filter
     if (type === 'grand') {
@@ -13433,33 +13460,31 @@ document.addEventListener('click', function(ev){
   else if(act==='toggleFiltersDrop'){
     ev.stopPropagation();
     state.filtersOpen=!state.filtersOpen;
+    if (!state.filtersOpen) state.filterLobNone = false;
     render(); requestAnimationFrame(positionAllDrops);
     if (state.filtersOpen) fetchLobDataIfNeeded(function(){ render(); requestAnimationFrame(positionAllDrops); });
   }
   else if(act==='toggleFilterLobDrop'){ ev.stopPropagation(); state.filterLobDropOpen=!state.filterLobDropOpen; render(); requestAnimationFrame(positionAllDrops); }
   else if(act==='toggleFilterRepDrop'){ ev.stopPropagation(); state.filterRepDropOpen=!state.filterRepDropOpen; render(); requestAnimationFrame(positionAllDrops); }
-  else if(act==='filterLobAll'){ ev.stopPropagation(); _drillResultCache = {}; _insightDrillCache = {}; _tradelanePivotCache = {}; _tlGrandDrillCache = {}; _customerPivotCache = {}; _agentPivotCache = {}; state.filterLobs=[]; render(); requestAnimationFrame(positionAllDrops); }
+  else if(act==='filterLobAll'){
+    ev.stopPropagation();
+    if (lobAllTicked(lobChecklistKeys())) { state.filterLobNone = true; paintLobTicks(); }
+    else { state.filterLobNone = false; state.filterLobs = []; paintLobTicks(); scheduleLobApply(); }
+  }
   else if(act==='filterRepAll'){ ev.stopPropagation(); state.filterReps=[]; render(); requestAnimationFrame(positionAllDrops); }
   else if(act==='toggleFilterLob'){
     ev.stopPropagation();
     var lv = el.getAttribute('data-val');
-    if (state.filterLobs.indexOf(lv) > -1) {
-      state.filterLobs = state.filterLobs.filter(function(x){ return x !== lv; });
+    if (state.filterLobNone) {
+      state.filterLobNone = false; state.filterLobs = [lv];
     } else {
-      state.filterLobs = state.filterLobs.concat([lv]);
+      var _cur = state.filterLobs.length ? state.filterLobs.slice() : lobChecklistKeys();
+      if (_cur.indexOf(lv) > -1) _cur = _cur.filter(function(x){ return x !== lv; }); else _cur.push(lv);
+      // Unticking the last LOB: show nothing ticked, keep the table until a LOB is picked
+      if (_cur.length === 0) { state.filterLobNone = true; paintLobTicks(); return; }
+      state.filterLobs = _cur;
     }
-    _drillResultCache = {}; _insightDrillCache = {}; _tradelanePivotCache = {}; _tlGrandDrillCache = {}; _customerPivotCache = {}; _agentPivotCache = {}; _pendencyDrillCache = {};
-    // If newly selected LOB isn't in lobData yet, fetch full lobData then re-render
-    var _sampleRep = repsRawOriginal && repsRawOriginal[0];
-    var _hasAllLobs = _sampleRep && _sampleRep.lobData &&
-      state.filterLobs.every(function(fl){ return !!_sampleRep.lobData[fl]; });
-    if (!_hasAllLobs && state.filterLobs.length > 0) {
-      _lobDataFetched = false; // force re-fetch with full lobData
-      fetchLobDataIfNeeded(function(){ computeFilteredRepsRaw(); render(); });
-    } else {
-      render();
-    }
-    requestAnimationFrame(positionAllDrops);
+    paintLobTicks(); scheduleLobApply();
   }
   else if(act==='toggleFilterRep'){
     ev.stopPropagation();
@@ -13511,6 +13536,7 @@ document.addEventListener('click', function(ev){
         else if(act==='toggleFilterZoneDrop'){ ev.stopPropagation(); state.filterZoneDropOpen=!state.filterZoneDropOpen; render(); requestAnimationFrame(positionAllDrops); }
   else if(act==='filterResetAll'){
     ev.stopPropagation();
+    state.filterLobNone=false; if(_lobApplyTimer){clearTimeout(_lobApplyTimer);_lobApplyTimer=null;}
     state.filterLobs=[]; state.filterReps=[]; state.filterZones=[]; state.filterGl=AR_DEFAULT_GL.slice(); state.arLobs=[]; state.arTypes=[];
     // Same reasoning as filterZoneAll above — do not strip a Regional
     // Managers actual RLS scope, only reset manual choices for other roles.
@@ -13973,7 +13999,7 @@ document.addEventListener('keydown', function(e){
     if(state.viewDropOpen||state.fromDropOpen||state.toDropOpen||state.weeklyDropOpen){ 
       state.viewDropOpen=false; state.fromDropOpen=false; state.toDropOpen=false; state.weeklyDropOpen=false; render(); 
     } else if(state.filtersOpen){
-      state.filtersOpen=false; state.filterLobDropOpen=false; state.filterRepDropOpen=false; render();
+      state.filtersOpen=false; state.filterLobDropOpen=false; state.filterRepDropOpen=false; state.filterLobNone=false; render();
     } else if(state.drill){ state.drill=null; _cleanupDrillFilterPopup(); render(); }
     else if(state.pendencyDrill){ state.pendencyDrill=null; _cleanupPendFilterPopup(); render(); }
   } 
@@ -13988,6 +14014,52 @@ function positionDrop(btnAct, dropId){
   var left = r.left;
   if(left+300>window.innerWidth-8) left = window.innerWidth-308;
   drop.style.left = Math.max(8,left)+'px';
+}
+
+// ── LOB filter: instant ticks + one table redraw after the last click ──
+// Ticks are painted straight into the open checklist, then the (heavy) page
+// redraw runs once, 300ms after the last click. "All LOBs" toggles: all on ->
+// all off (nothing ticked; the table keeps the last data until a LOB is
+// picked, and closing the panel puts the ticks back to the real selection).
+var _lobApplyTimer = null;
+function lobTicked(k){ return !state.filterLobNone && (state.filterLobs.length === 0 || state.filterLobs.indexOf(k) > -1); }
+function lobAllTicked(keys){ return !state.filterLobNone && (state.filterLobs.length === 0 || keys.every(function(k){ return state.filterLobs.indexOf(k) > -1; })); }
+function lobChecklistKeys(){
+  var box = document.getElementById('lob-checklist'); if (!box) return [];
+  return Array.prototype.map.call(box.querySelectorAll('[data-act="toggleFilterLob"]'), function(r){ return r.getAttribute('data-val'); });
+}
+function paintLobTicks(){
+  var box = document.getElementById('lob-checklist'); if (!box) return;
+  var tick = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+  function set(row, on){
+    var b = row.firstElementChild; if (!b) return;
+    b.style.border = '1.5px solid ' + (on ? BRAND_A1 : '#C5D0E0');
+    b.style.background = on ? BRAND_A1 : '#FFFFFF';
+    b.innerHTML = on ? tick : '';
+    var sp = row.querySelector('span'); if (sp) sp.style.fontWeight = on ? '600' : '500';
+  }
+  Array.prototype.forEach.call(box.querySelectorAll('[data-act="toggleFilterLob"]'), function(r){ set(r, lobTicked(r.getAttribute('data-val'))); });
+  var all = box.querySelector('[data-act="filterLobAll"]'); if (all) set(all, lobAllTicked(lobChecklistKeys()));
+  var hdr = document.querySelector('#filters-drop [data-act="toggleFilterLobDrop"] span');
+  if (hdr) hdr.textContent = state.filterLobNone ? 'No LOBs selected' : (state.filterLobs.length === 0 ? 'All LOBs' : state.filterLobs.length + ' LOBs selected');
+}
+function clearLobCaches(){ _drillResultCache = {}; _insightDrillCache = {}; _tradelanePivotCache = {}; _tlGrandDrillCache = {}; _customerPivotCache = {}; _agentPivotCache = {}; _pendencyDrillCache = {}; }
+function scheduleLobApply(){
+  clearLobCaches();
+  if (_lobApplyTimer) clearTimeout(_lobApplyTimer);
+  _lobApplyTimer = setTimeout(function(){
+    _lobApplyTimer = null;
+    // If a selected LOB isn't in lobData yet, fetch full lobData then re-render
+    var _sampleRep = repsRawOriginal && repsRawOriginal[0];
+    var _hasAllLobs = _sampleRep && _sampleRep.lobData &&
+      state.filterLobs.every(function(fl){ return !!_sampleRep.lobData[fl]; });
+    if (!_hasAllLobs && state.filterLobs.length > 0) {
+      _lobDataFetched = false; // force re-fetch with full lobData
+      fetchLobDataIfNeeded(function(){ computeFilteredRepsRaw(); render(); requestAnimationFrame(positionAllDrops); });
+    } else {
+      render(); requestAnimationFrame(positionAllDrops);
+    }
+  }, 300);
 }
 
 function positionAllDrops(_retryCount){
