@@ -6,7 +6,7 @@
 const { MongoClient } = require("mongodb");
 const { arPush, arGet, arBucketsGet, arBucketsSave, arDetail } = require("./_ar");
 const { incentiveOutstanding, incentiveHeld, incentiveRunSave, incentiveRuns, incentiveRun, incentiveShipment, incentiveRunDelete, incentiveAccess, incentiveAccessSave,
-  incentiveLock, incentiveLockState, incentiveDueQuarters, incentiveHeldShips, incentiveSnapshotFreeze, incentiveSnapshotPart, incentiveSnapshotDelete, incentiveSnapshotAdopt, incentiveSnapshotIntFix, incentiveRunFromSnapshot, incentiveTargets, incentiveTargetSave } = require("./_incentive");
+  incentiveLock, incentiveLockState, incentiveDueQuarters, incentiveHeldShips, incentiveSnapshotFreeze, incentiveSnapshotPart, incentiveSnapshotDelete, incentiveSnapshotAdopt, incentiveSnapshotIntFix, incentiveRunRestore, incentiveRunFromSnapshot, incentiveTargets, incentiveTargetSave } = require("./_incentive");
 
 const MONGO_URI = process.env.MONGO_URI;
 const DB_NAME   = "sar-in-air-sales";  // Option B: same DB as Air, Ocean dashboard filters differently
@@ -2987,6 +2987,7 @@ module.exports = async function handler(req, res) {
     if (action === "incentiveSnapshot") { const r = await incentiveSnapshotPart(db, req.query || {}); return res.status(r.status).json(r.json); }
     if (action === "incentiveSnapshotDelete") { const r = await incentiveSnapshotDelete(db, req.body || {}); return res.status(r.status).json(r.json); }
     if (action === "incentiveSnapshotAdopt") { const r = await incentiveSnapshotAdopt(db, req.body || {}); return res.status(r.status).json(r.json); }
+    if (action === "incentiveRunRestore") { const r = await incentiveRunRestore(db, req.body || {}); return res.status(r.status).json(r.json); }
     if (action === "incentiveSnapshotIntFix") { const r = await incentiveSnapshotIntFix(db, req.body || {}); return res.status(r.status).json(r.json); }
     if (action === "incentiveLockCheck") {
       // Run by the Vercel cron (vercel.json) every night, and safe to call any time: it only freezes quarters whose

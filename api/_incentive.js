@@ -606,6 +606,20 @@ async function incentiveSnapshotIntFix(db, body) {
   const redo = await incentiveRedoRuns(db, quarter, "INT Receivable rule applied to the frozen AR data");
   return { status: 200, json: { success: true, quarter, intFix: fix, redo } };
 }
+// POST action=incentiveRunRestore { runId, by } → staging only, Admin only: undoes a staging redo that wrongly marked a
+// production run superseded (only if production has no other active run for that frozen quarter).
+async function incentiveRunRestore(db, body) {
+  if (lockEnv() === "production") return { status: 403, json: { success: false, error: "Staging only" } };
+  if (!(await _isAdmin(db, _em(body && body.by)))) return { status: 403, json: { success: false, error: "Admins only" } };
+  const run = await db.collection(RUNS).findOne({ _id: String((body && body.runId) || "") }, { projection: { reps: 0 } });
+  if (!run) return { status: 404, json: { success: false, error: "No such run" } };
+  if (run.env !== "production" || !run.superseded || !String(run.snapshotId || "").startsWith("production|"))
+    return { status: 409, json: { success: false, error: "Only a superseded production run can be restored" } };
+  if (await db.collection(RUNS).findOne({ snapshotId: run.snapshotId, superseded: { $ne: true } }, { projection: { _id: 1 } }))
+    return { status: 409, json: { success: false, error: "Production already has an active run for this frozen quarter" } };
+  await db.collection(RUNS).updateOne({ _id: run._id }, { $unset: { superseded: "", supersededAt: "", supersededWhy: "" } });
+  return { status: 200, json: { success: true, runId: run._id } };
+}
 
 // ── Who can see the Incentive Summary tab ─────────────────────────
 // One settings document holds the e-mails that were granted access. Admins always have access and are the
@@ -731,7 +745,10 @@ async function incentiveRedoRuns(db, fromQuarter, why) {
   for (const quarter of due) {
     const st = await incentiveLockState(db, quarter);
     if (!st.frozen) break;
-    const active = await db.collection(RUNS).find({ quarter, superseded: { $ne: true } }, { projection: { _id: 1 } }).toArray();
+    // Only this environment's runs: staging (preview) and production share the collection (bug found 10-Dec-2026,
+    // a staging redo had marked production's final run superseded)
+    const envQ = lockEnv() === "production" ? "production" : { $ne: "production" };
+    const active = await db.collection(RUNS).find({ quarter, superseded: { $ne: true }, env: envQ }, { projection: { _id: 1 } }).toArray();
     if (!active.length && !started) continue;   // never paid out: nothing to redo
     started = true;
     if (active.length) await db.collection(RUNS).updateMany({ _id: { $in: active.map((r) => r._id) } }, { $set: { superseded: true, supersededAt: new Date(), supersededWhy: why } });
@@ -745,4 +762,4 @@ async function incentiveRedoRuns(db, fromQuarter, why) {
 }
 
 module.exports = { incentiveOutstanding, incentiveHeld, incentiveRunSave, incentiveRuns, incentiveRun, incentiveShipment, incentiveRunDelete, incentiveAccess, incentiveAccessSave,
-  incentiveLock, incentiveLockState, incentiveDueQuarters, incentiveHeldShips, incentiveSnapshotFreeze, incentiveSnapshotPart, incentiveSnapshotDelete, incentiveSnapshotAdopt, incentiveSnapshotIntFix, incentiveRunFromSnapshot, incentiveTargets, incentiveTargetSave, incentiveRedoRuns, INC_LOCK };
+  incentiveLock, incentiveLockState, incentiveDueQuarters, incentiveHeldShips, incentiveSnapshotFreeze, incentiveSnapshotPart, incentiveSnapshotDelete, incentiveSnapshotAdopt, incentiveSnapshotIntFix, incentiveRunRestore, incentiveRunFromSnapshot, incentiveTargets, incentiveTargetSave, incentiveRedoRuns, INC_LOCK };
