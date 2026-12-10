@@ -47,10 +47,12 @@ function dayNo(v) {
 
 let cache = null; // { key, time, data }
 
-async function incentiveOutstanding(db, force) {
+// keepInt: the old rule (INT Receivable rows counted too), only for incentiveSnapshotIntFix to see which shipments
+// were taken off because of INT Receivable alone. Never cached.
+async function incentiveOutstanding(db, force, keepInt) {
   const meta = await db.collection("_meta").findOne({ _id: "ar_meta" });
   const key = (meta && meta.currentBatch) || "";
-  if (!force && cache && cache.key === key && Date.now() - cache.time < CACHE_TTL_MS) return cache.data;
+  if (!force && !keepInt && cache && cache.key === key && Date.now() - cache.time < CACHE_TTL_MS) return cache.data;
 
   const col = db.collection(AR_COLLECTION);
   const refQ = { $or: REF_FIELDS.map((f) => ({ [f]: { $exists: true, $nin: ["", null] } })) };
@@ -75,7 +77,7 @@ async function incentiveOutstanding(db, force) {
   // GL Group "INT Receivable" never takes a shipment off a sales rep (user, 10-Dec-2026): its outstanding amount doesn't
   // put the shipment in "Jobs having O/S Amt" and its late payment doesn't put it in "paid more than 30 days overdue".
   // Other GL groups of the same shipment still count as before.
-  const isInt = (d) => String(d["GL Group Name"] || "").trim().toLowerCase() === "int receivable";
+  const isInt = (d) => !keepInt && String(d["GL Group Name"] || "").trim().toLowerCase() === "int receivable";
   let intSkipped = 0;
   const inv = {};
   for (const d of docs) {
@@ -154,7 +156,7 @@ async function incentiveOutstanding(db, force) {
     intSkipped, // AR rows of GL Group "INT Receivable", left out of both lists
   };
   data.lateWhy = lateWhy;
-  cache = { key, time: Date.now(), data };
+  if (!keepInt) cache = { key, time: Date.now(), data };
   return data;
 }
 
@@ -573,6 +575,37 @@ async function incentiveSnapshotAdopt(db, body) {
   catch (e) { await P.deleteMany({ snapId }); if (e && e.code === 11000) return { status: 409, json: { success: false, error: "Already frozen" } }; throw e; }
   return { status: 200, json: { success: true, quarter, snapshot: meta } };
 }
+// POST action=incentiveSnapshotIntFix { quarter, by } → staging only, Admin only, once per freeze: applies the
+// INT Receivable rule (user, 10-Dec-2026) to a quarter frozen before the rule existed. The frozen AR lists keep every
+// shipment except the ones there only because of INT Receivable lines (worked out from today's AR data: the old rule
+// minus the new one); the sales, shipment rows and everything else stay frozen. Then the quarter's payout run is redone.
+async function incentiveSnapshotIntFix(db, body) {
+  if (lockEnv() === "production") return { status: 403, json: { success: false, error: "Staging only" } };
+  if (!(await _isAdmin(db, _em(body && body.by)))) return { status: 403, json: { success: false, error: "Admins only" } };
+  const quarter = String((body && body.quarter) || "");
+  if (!qOk(quarter)) return { status: 400, json: { success: false, error: "quarter like FY27-Q1 required" } };
+  const meta = await db.collection(SNAPS).findOne({ _id: "preview|" + quarter });
+  if (!meta) return { status: 404, json: { success: false, error: quarter + " isn't frozen on staging" } };
+  const P = db.collection(SNAP_PARTS), part = await P.findOne({ snapId: meta.snapId, kind: "ar", i: 0 });
+  if (!part || !part.data) return { status: 404, json: { success: false, error: "Missing frozen part ar 0" } };
+  if (part.data.intFix) return { status: 409, json: { success: false, error: "Already applied on " + new Date(part.data.intFix.at).toISOString() } };
+  const oldRule = await incentiveOutstanding(db, true, true), newRule = await incentiveOutstanding(db, true);
+  const keepO = new Set(newRule.refs), keepL = newRule.lateRefs || {};
+  const intO = new Set(oldRule.refs.filter((r) => !keepO.has(r)));
+  const intL = new Set(Object.keys(oldRule.lateRefs || {}).filter((r) => !(r in keepL)));
+  const ar = Object.assign({}, part.data);
+  const before = { refs: (ar.refs || []).length, lateRefs: Object.keys(ar.lateRefs || {}).length };
+  ar.refs = (ar.refs || []).filter((r) => !intO.has(r));
+  ar.lateRefs = Object.assign({}, ar.lateRefs || {}); intL.forEach((r) => { delete ar.lateRefs[r]; });
+  if (ar.lateWhy) { ar.lateWhy = Object.assign({}, ar.lateWhy); intL.forEach((r) => { delete ar.lateWhy[r]; }); }
+  const fix = { at: new Date(), by: _em(body.by), arAsOn: newRule.asOn || null, before,
+    after: { refs: ar.refs.length, lateRefs: Object.keys(ar.lateRefs).length } };
+  ar.intFix = fix;
+  await P.updateOne({ _id: part._id }, { $set: { data: ar } });
+  await db.collection(SNAPS).updateOne({ _id: meta._id }, { $set: { "counts.outRefs": ar.refs.length, "counts.lateRefs": fix.after.lateRefs, intFix: fix } });
+  const redo = await incentiveRedoRuns(db, quarter, "INT Receivable rule applied to the frozen AR data");
+  return { status: 200, json: { success: true, quarter, intFix: fix, redo } };
+}
 
 // ── Who can see the Incentive Summary tab ─────────────────────────
 // One settings document holds the e-mails that were granted access. Admins always have access and are the
@@ -712,4 +745,4 @@ async function incentiveRedoRuns(db, fromQuarter, why) {
 }
 
 module.exports = { incentiveOutstanding, incentiveHeld, incentiveRunSave, incentiveRuns, incentiveRun, incentiveShipment, incentiveRunDelete, incentiveAccess, incentiveAccessSave,
-  incentiveLock, incentiveLockState, incentiveDueQuarters, incentiveHeldShips, incentiveSnapshotFreeze, incentiveSnapshotPart, incentiveSnapshotDelete, incentiveSnapshotAdopt, incentiveRunFromSnapshot, incentiveTargets, incentiveTargetSave, incentiveRedoRuns, INC_LOCK };
+  incentiveLock, incentiveLockState, incentiveDueQuarters, incentiveHeldShips, incentiveSnapshotFreeze, incentiveSnapshotPart, incentiveSnapshotDelete, incentiveSnapshotAdopt, incentiveSnapshotIntFix, incentiveRunFromSnapshot, incentiveTargets, incentiveTargetSave, incentiveRedoRuns, INC_LOCK };
