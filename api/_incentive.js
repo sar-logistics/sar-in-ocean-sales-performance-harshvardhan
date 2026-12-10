@@ -47,8 +47,10 @@ function dayNo(v) {
 
 let cache = null; // { key, time, data }
 
-// keepInt: the old rule (INT Receivable rows counted too), only for incentiveSnapshotIntFix to see which shipments
-// were taken off because of INT Receivable alone. Never cached.
+// GL Groups that never take a shipment off a sales rep (user, 10-Dec-2026: INT Receivable, then ASC Receivable)
+const INC_SKIP_GL = ["int receivable", "asc receivable"];
+// keepInt: the old rule (rows of those GL Groups counted too), only for incentiveSnapshotIntFix to see which shipments
+// were taken off because of those GL Groups alone. Never cached.
 async function incentiveOutstanding(db, force, keepInt) {
   const meta = await db.collection("_meta").findOne({ _id: "ar_meta" });
   const key = (meta && meta.currentBatch) || "";
@@ -74,10 +76,10 @@ async function incentiveOutstanding(db, force, keepInt) {
   // included). One invoice = Organization + Transaction No. Fully paid = no row of it has a positive outstanding.
   // Overdue days = last Receipt Date − (Trans. Date + Credit Days); for GL Group "OVR Receivable" the base is the
   // arrival (ATA, else ETA, else Trans. Date), the AR page's rule. More than LATE_DAYS → that shipment's GP is taken off.
-  // GL Group "INT Receivable" never takes a shipment off a sales rep (user, 10-Dec-2026): its outstanding amount doesn't
+  // GL Groups "INT Receivable" and "ASC Receivable" (INC_SKIP_GL) never take a shipment off a sales rep: their outstanding amount doesn't
   // put the shipment in "Jobs having O/S Amt" and its late payment doesn't put it in "paid more than 30 days overdue".
   // Other GL groups of the same shipment still count as before.
-  const isInt = (d) => !keepInt && String(d["GL Group Name"] || "").trim().toLowerCase() === "int receivable";
+  const isInt = (d) => !keepInt && INC_SKIP_GL.indexOf(String(d["GL Group Name"] || "").trim().toLowerCase()) > -1;
   let intSkipped = 0;
   const inv = {};
   for (const d of docs) {
@@ -153,7 +155,8 @@ async function incentiveOutstanding(db, force, keepInt) {
     total,
     batch: key,
     fields,
-    intSkipped, // AR rows of GL Group "INT Receivable", left out of both lists
+    intSkipped, // AR rows of GL Groups INT / ASC Receivable, left out of both lists
+    skipGl: INC_SKIP_GL,
   };
   data.lateWhy = lateWhy;
   if (!keepInt) cache = { key, time: Date.now(), data };
@@ -576,7 +579,8 @@ async function incentiveSnapshotAdopt(db, body) {
   return { status: 200, json: { success: true, quarter, snapshot: meta } };
 }
 // POST action=incentiveSnapshotIntFix { quarter, by } → staging only, Admin only, once per freeze: applies the
-// INT Receivable rule (user, 10-Dec-2026) to a quarter frozen before the rule existed. The frozen AR lists keep every
+// INT / ASC Receivable rule (user, 10-Dec-2026; INC_SKIP_GL) to a quarter frozen before the rule existed. Can be run
+// again when a GL Group is added to the list (it only ever takes more shipments out of the frozen lists). The frozen AR lists keep every
 // shipment except the ones there only because of INT Receivable lines (worked out from today's AR data: the old rule
 // minus the new one); the sales, shipment rows and everything else stay frozen. Then the quarter's payout run is redone.
 async function incentiveSnapshotIntFix(db, body) {
@@ -588,7 +592,8 @@ async function incentiveSnapshotIntFix(db, body) {
   if (!meta) return { status: 404, json: { success: false, error: quarter + " isn't frozen on staging" } };
   const P = db.collection(SNAP_PARTS), part = await P.findOne({ snapId: meta.snapId, kind: "ar", i: 0 });
   if (!part || !part.data) return { status: 404, json: { success: false, error: "Missing frozen part ar 0" } };
-  if (part.data.intFix) return { status: 409, json: { success: false, error: "Already applied on " + new Date(part.data.intFix.at).toISOString() } };
+  const done = (part.data.intFix && part.data.intFix.groups) || (part.data.intFix ? ["int receivable"] : []);
+  if (INC_SKIP_GL.every((g) => done.indexOf(g) > -1)) return { status: 409, json: { success: false, error: "Already applied on " + new Date(part.data.intFix.at).toISOString() } };
   const oldRule = await incentiveOutstanding(db, true, true), newRule = await incentiveOutstanding(db, true);
   const keepO = new Set(newRule.refs), keepL = newRule.lateRefs || {};
   const intO = new Set(oldRule.refs.filter((r) => !keepO.has(r)));
@@ -598,12 +603,12 @@ async function incentiveSnapshotIntFix(db, body) {
   ar.refs = (ar.refs || []).filter((r) => !intO.has(r));
   ar.lateRefs = Object.assign({}, ar.lateRefs || {}); intL.forEach((r) => { delete ar.lateRefs[r]; });
   if (ar.lateWhy) { ar.lateWhy = Object.assign({}, ar.lateWhy); intL.forEach((r) => { delete ar.lateWhy[r]; }); }
-  const fix = { at: new Date(), by: _em(body.by), arAsOn: newRule.asOn || null, before,
+  const fix = { at: new Date(), by: _em(body.by), arAsOn: newRule.asOn || null, groups: INC_SKIP_GL.slice(), earlier: part.data.intFix || null, before,
     after: { refs: ar.refs.length, lateRefs: Object.keys(ar.lateRefs).length } };
   ar.intFix = fix;
   await P.updateOne({ _id: part._id }, { $set: { data: ar } });
   await db.collection(SNAPS).updateOne({ _id: meta._id }, { $set: { "counts.outRefs": ar.refs.length, "counts.lateRefs": fix.after.lateRefs, intFix: fix } });
-  const redo = await incentiveRedoRuns(db, quarter, "INT Receivable rule applied to the frozen AR data");
+  const redo = await incentiveRedoRuns(db, quarter, "INT / ASC Receivable rule applied to the frozen AR data");
   return { status: 200, json: { success: true, quarter, intFix: fix, redo } };
 }
 // POST action=incentiveRunRestore { runId, by } → staging only, Admin only: undoes a staging redo that wrongly marked a
