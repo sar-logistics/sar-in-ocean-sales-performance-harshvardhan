@@ -72,9 +72,14 @@ async function incentiveOutstanding(db, force) {
   // included). One invoice = Organization + Transaction No. Fully paid = no row of it has a positive outstanding.
   // Overdue days = last Receipt Date − (Trans. Date + Credit Days); for GL Group "OVR Receivable" the base is the
   // arrival (ATA, else ETA, else Trans. Date), the AR page's rule. More than LATE_DAYS → that shipment's GP is taken off.
+  // GL Group "INT Receivable" never takes a shipment off a sales rep (user, 10-Dec-2026): its outstanding amount doesn't
+  // put the shipment in "Jobs having O/S Amt" and its late payment doesn't put it in "paid more than 30 days overdue".
+  // Other GL groups of the same shipment still count as before.
+  const isInt = (d) => String(d["GL Group Name"] || "").trim().toLowerCase() === "int receivable";
+  let intSkipped = 0;
   const inv = {};
   for (const d of docs) {
-    if (d._paid) continue;
+    if (d._paid || isInt(d)) continue;
     const txn = String(d.txnNo || "").trim(), org = String(d.customer || "").trim();
     if (!txn || !org) continue;
     const k = org + "\u0001" + txn;
@@ -106,6 +111,7 @@ async function incentiveOutstanding(db, force) {
   }
 
   for (const d of docs) {
+    if (isInt(d)) { intSkipped++; continue; }
     if (d._paid) {
       paidDocs++;
       const days = num(d.paidOverdueDays);
@@ -145,6 +151,7 @@ async function incentiveOutstanding(db, force) {
     total,
     batch: key,
     fields,
+    intSkipped, // AR rows of GL Group "INT Receivable", left out of both lists
   };
   data.lateWhy = lateWhy;
   cache = { key, time: Date.now(), data };
