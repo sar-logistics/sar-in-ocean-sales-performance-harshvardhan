@@ -12899,7 +12899,9 @@ document.addEventListener('click', function(ev){
       if (data.org) orgData = data.org;
       var r = data.results || { created: [], skipped: [], errors: [] };
       var _rtf = (r.reportsToFilled || []).length;
-      state.syncUsersMessage = (r.created.length ? 'Added ' + r.created.length + ' new user' + (r.created.length===1?'':'s') : 'No new users to add')
+      var _eu = (r.emailUpdated || []).length;
+      state.syncUsersMessage = (_eu ? 'Updated email for ' + _eu + ' user' + (_eu===1?'':'s') + (r.created.length ? ', ' : '') : '')
+        + (r.created.length ? 'Added ' + r.created.length + ' new user' + (r.created.length===1?'':'s') : (_eu ? '' : 'No new users to add'))
         + (_rtf ? ', set Reports To (zone manager) for ' + _rtf : '')
         + (r.skipped.length ? ', skipped ' + r.skipped.length + ' (already existed)' : '')
         + (r.errors.length ? ', ' + r.errors.length + ' failed' : '') + '.';

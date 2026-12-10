@@ -3501,7 +3501,41 @@ module.exports = async function handler(req, res) {
       if (!Array.isArray(candidates)) {
         return res.status(400).json({ error: "candidates array required" });
       }
-      const results = { created: [], skipped: [], errors: [], reportsToFilled: [] };
+      const results = { created: [], skipped: [], errors: [], reportsToFilled: [], emailUpdated: [] };
+      // Email changed in the mapping sheet (10-Dec-2026): when a candidate's email has no account but exactly ONE active
+      // account has the same name (narrowed by zone if several), that account is moved to the new email instead of a second
+      // user being created. Role, zone, region, Reports To and login history are kept; the old email is saved as previousEmail,
+      // and anyone who reported to the old email now reports to the new one. Ambiguous names are skipped for review.
+      // dryRun:true lists what would change and writes nothing.
+      const _dryRun = !!(req.body && req.body.dryRun);
+      const _normName = (v) => String(v || "").toLowerCase().replace(/\s+/g, " ").trim();
+      const _remaining = [];
+      for (const c of candidates) {
+        const email = String(c.email || "").toLowerCase().trim();
+        const name  = String(c.name  || "").trim();
+        if (!email || !name) { _remaining.push(c); continue; }
+        try {
+          if (await db.collection("ocean_users").findOne({ email })) { _remaining.push(c); continue; }
+          let same = (await db.collection("ocean_users").find({ isActive: { $ne: false } }).toArray())
+            .filter((u) => _normName(u.name) === _normName(name));
+          if (same.length > 1) {
+            const z = String(c.zone || "").trim();
+            const byZone = same.filter((u) => z && String(u.zone || "").split(",").map((x) => x.trim()).indexOf(z) !== -1);
+            if (byZone.length === 1) same = byZone;
+          }
+          if (same.length === 0) { _remaining.push(c); continue; }
+          if (same.length > 1) { results.skipped.push({ name, email, reason: "name matches " + same.length + " active users - review manually" }); continue; }
+          const old = String(same[0].email || "").toLowerCase().trim();
+          if (!old) { _remaining.push(c); continue; }
+          if (!_dryRun) {
+            await db.collection("ocean_users").updateOne({ _id: same[0]._id }, { $set: { email, previousEmail: old, updatedAt: new Date() } });
+            await db.collection("ocean_users").updateMany({ reportsTo: old }, { $set: { reportsTo: email } });
+          }
+          results.emailUpdated.push({ name, from: old, to: email, zone: same[0].zone || "" });
+        } catch (err) { results.errors.push({ name, email, reason: "email update: " + err.message }); }
+      }
+      if (_dryRun) return res.status(200).json({ success: true, dryRun: true, results });
+      candidates.length = 0; _remaining.forEach((c) => candidates.push(c));
       // Reports To = the zone's Zonal Manager (02-Dec-2026): the mapping sheet has no Reports To column, but every
       // zone has one active Zonal Manager login with that zone. Zones with none or more than one stay blank.
       const _zmByZone = {};
