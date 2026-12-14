@@ -190,6 +190,15 @@ function crmBase(){
 .sm-rise{animation:smRise .55s cubic-bezier(.2,.8,.2,1) both;animation-delay:var(--sm-d,0ms)}
 .sm-row{animation:smRow .4s cubic-bezier(.2,.8,.2,1) both;animation-delay:var(--sm-d,0ms)}
 @media (prefers-reduced-motion:reduce){.sm-rise,.sm-row{animation:none!important}}
+/* Top progress bar + toast (ported from ops dashboards) */
+#sm-topbar{position:fixed;left:0;right:0;top:0;height:3px;z-index:10050;pointer-events:none;opacity:0;transition:opacity .3s}
+#sm-topbar i{display:block;height:100%;width:40%;background:linear-gradient(90deg,#1D5FCC,#5B9BFF);border-radius:0 3px 3px 0;box-shadow:0 0 8px rgba(29,95,204,.5)}
+#sm-topbar.on{opacity:1}#sm-topbar.on i{animation:smBar 1.3s ease-in-out infinite}
+#sm-topbar.done{opacity:0;transition-delay:.35s}#sm-topbar.done i{width:100%;transition:width .35s ease;animation:none}
+@keyframes smBar{0%{margin-left:-40%}100%{margin-left:100%}}
+#sm-toast{position:fixed;right:18px;bottom:18px;z-index:10060;background:#0F172A;color:#fff;font:600 12.5px 'Inter',system-ui,sans-serif;padding:10px 14px;border-radius:10px;box-shadow:0 10px 28px rgba(15,23,42,.28);display:flex;align-items:center;gap:8px;transform:translateY(16px);opacity:0;transition:transform .35s cubic-bezier(.2,.8,.2,1),opacity .35s}
+#sm-toast.in{transform:none;opacity:1}.sm-tk{display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;background:#22C574;font-size:10px}
+@media (prefers-reduced-motion:reduce){#sm-topbar i{animation:none!important}#sm-toast{transition:none}}
 </style>
 </head>
 <body>
@@ -682,20 +691,26 @@ function loadingScreen() {
 }
 
 function showRefreshOverlay() {
-  if (document.getElementById('refresh-overlay')) return; // already showing
-  var ov = document.createElement('div');
-  ov.id = 'refresh-overlay';
-  ov.style.cssText = 'position:fixed;inset:0;background:rgba(244,247,251,0.75);z-index:400;display:flex;align-items:center;justify-content:center;animation:ovFade 0.15s ease;';
-  ov.innerHTML = '<div style="background:#FFFFFF;border:1px solid #E7ECF3;border-radius:12px;box-shadow:0 12px 40px rgba(15,23,40,0.14);padding:28px 36px;display:flex;flex-direction:column;align-items:center;gap:14px;">'
-    +'<div class="login-spinner" style="width:26px;height:26px;border-width:3px;"></div>'
-    +'<div style="font-size:12.5px;color:#374151;font-weight:600;">Refreshing data from MongoDB…</div>'
-  +'</div>';
-  document.body.appendChild(ov);
+  // Slim top progress bar (same as the ops dashboards) instead of a blocking full-screen overlay
+  var bar = document.getElementById('sm-topbar');
+  if (!bar) { bar = document.createElement('div'); bar.id = 'sm-topbar'; bar.innerHTML = '<i></i>'; document.body.appendChild(bar); }
+  bar.className = 'on';
 }
 
 function hideRefreshOverlay() {
-  var ov = document.getElementById('refresh-overlay');
-  if (ov) ov.remove();
+  var bar = document.getElementById('sm-topbar');
+  if (!bar) return;
+  bar.className = 'done';
+  setTimeout(function(){ var b = document.getElementById('sm-topbar'); if (b && b.className === 'done') b.className = ''; }, 700);
+}
+
+function smToast(msg) {
+  var old = document.getElementById('sm-toast'); if (old) old.remove();
+  var t = document.createElement('div'); t.id = 'sm-toast'; t.setAttribute('role', 'status');
+  t.innerHTML = '<span class="sm-tk">\u2713</span>' + msg;
+  document.body.appendChild(t);
+  requestAnimationFrame(function(){ t.classList.add('in'); });
+  setTimeout(function(){ t.classList.remove('in'); setTimeout(function(){ t.remove(); }, 400); }, 2600);
 }
 
 function patchSidebarUser(initials, name, role, photoUrl) {
@@ -13041,6 +13056,7 @@ document.addEventListener('click', function(ev){
       if(icon){ icon.style.animation = ''; }
       hideRefreshOverlay();
       render();
+      var _n = new Date(); smToast('Refreshed \u00b7 ' + _n.getHours().toString().padStart(2,'0') + ':' + _n.getMinutes().toString().padStart(2,'0'));
     }
 
     // Force a fresh fetch regardless of page — always refresh sales data,
