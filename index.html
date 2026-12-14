@@ -14640,19 +14640,23 @@ window.fpMatch = window.fpMatch || function(hay, q){
   if(key){var prev=window.__smVals[key];window.__smVals[key]=t;if(prev===t||!gate())return}
   var dec=(m[2].split('.')[1]||'').length,comma=m[2].indexOf(',')>-1,indian=/,\d{2},/.test(m[2]),t0=performance.now(),D=900;el.__smBusy=1;
   var done=function(){if(el.__smBusy){el.textContent=t;el.__smBusy=0}};setTimeout(done,D+150);
+  el.textContent=m[1]+fmt(0,dec,indian,comma)+m[3];
   (function f(now){if(!el.__smBusy)return;var p=Math.max(0,Math.min(1,(now-t0)/D)),v=n*(1-Math.pow(1-p,3));el.textContent=m[1]+fmt(v,dec,indian,comma)+m[3];
    if(p<1)requestAnimationFrame(f);else done()})(t0);
  }
  function scan(root){
   if(!root||!root.querySelectorAll)return;
   if(root.matches&&root.parentNode&&root.parentNode.querySelectorAll)root=root.parentNode;
-  root.querySelectorAll('.kpi-card').forEach(function(c){if(c.offsetParent&&seen(c)&&gate()){c.style.setProperty('--sm-d',idx(c)*70+'ms');c.classList.add('sm-rise')}
-    var v=c.lastElementChild;if(v&&c.offsetParent){var key=(c.innerText||'').split('\n')[0];count(v,key)}});
-  root.querySelectorAll('tbody tr').forEach(function(r){if(r.offsetParent&&seen(r)&&gate()){var i=idx(r);if(i<12){r.style.setProperty('--sm-d',i*45+'ms');r.classList.add('sm-row')}}});
+  var did=false;
+  root.querySelectorAll('.kpi-card').forEach(function(c){if(!c.offsetParent)return;var real=/\d/.test(c.textContent);
+    if(real&&seen(c)&&gate()){c.style.setProperty('--sm-d',idx(c)*70+'ms');c.classList.add('sm-rise');did=true}
+    var v=c.lastElementChild;if(v&&real){var key=(c.textContent||'').slice(0,24);count(v,key)}});
+  root.querySelectorAll('tbody tr').forEach(function(r){if(r.offsetParent&&seen(r)&&gate()&&/\S/.test(r.textContent)){var i=idx(r);if(i<12){r.style.setProperty('--sm-d',i*45+'ms');r.classList.add('sm-row');did=true}}});
+  if(did&&!window.__smKeepGate)window.__smGateUntil=0;
  }
  var timer,pending=[];
  function later(){clearTimeout(timer);timer=setTimeout(function(){var n=pending.slice();pending.length=0;n.forEach(scan);updateSky&&updateSky()},80)}
- new MutationObserver(function(ms){ms.forEach(function(m){if(m.type==='childList')m.addedNodes.forEach(function(n){if(n.nodeType===1)pending.push(n)})});later()}).observe(document.body,{childList:true,subtree:true});
+ new MutationObserver(function(ms){var nodes=[];ms.forEach(function(m){if(m.type==='childList')m.addedNodes.forEach(function(n){if(n.nodeType===1)nodes.push(n)})});nodes.forEach(scan);if(nodes.length&&window.updateSky)updateSky()}).observe(document.body,{childList:true,subtree:true});
  pending.push(document.body);later();
 }catch(e){}})();
 </script>
