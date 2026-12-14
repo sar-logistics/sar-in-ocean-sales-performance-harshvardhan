@@ -14683,7 +14683,6 @@ window.fpMatch = window.fpMatch || function(hay, q){
  new MutationObserver(function(){pageSlide();glide();syncHeader()}).observe(document.body,{childList:true,subtree:true});
  window.addEventListener('resize',function(){setTimeout(glide,50)});
  document.addEventListener('pointerdown',function(e){
-  if(e.target.closest&&e.target.closest('[data-act="refreshData"]')){window.__smGateUntil=Date.now()+5000;window.__smVals={}}
   var host=e.target.closest&&e.target.closest('button,#sidebar-nav a[data-act],.btnq,[role=button]');
   if(!host||host.disabled)return;
   var r=host.getBoundingClientRect(),size=Math.max(r.width,r.height);
