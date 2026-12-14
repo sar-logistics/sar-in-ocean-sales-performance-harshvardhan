@@ -325,20 +325,57 @@ function crmBase(){
 header .btnq[style*="background:#FFFFFF"]:hover{background-color:#E5EDF7!important}
 
 
-/* Ops System section (admin pages tucked away at the bottom) + sidebar hide/reveal */
-#sidebar-el{width:240px;transition:width .2s ease,opacity .2s ease,margin-right .2s ease,box-shadow .2s}
-#sidebar-el.collapsed{width:0!important;opacity:0;margin-right:0;box-shadow:none;overflow:hidden}
-.sidebar-reveal{position:fixed;left:0;top:50%;transform:translateY(-50%);width:16px;height:48px;background:#173E76;border-radius:0 8px 8px 0;display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:100;opacity:0;pointer-events:none;transition:opacity .2s,background .2s;box-shadow:2px 0 8px rgba(0,0,0,.3)}
-.sidebar-reveal:hover{background:#1D4E73}
-body.sidebar-hidden .sidebar-reveal{opacity:1;pointer-events:all}
-.sbc-collapse{position:absolute;right:8px;bottom:5px;z-index:4;width:22px;height:22px;display:flex;align-items:center;justify-content:center;border-radius:7px;cursor:pointer;color:rgba(255,255,255,.55);transition:background .15s,color .15s}
-.sbc-collapse:hover{background:rgba(255,255,255,.14);color:#B5D4F4}
+/* Ops System section (admin pages tucked away at the bottom) */
 .sys-section{flex-shrink:0;border-top:1px solid rgba(255,255,255,.06);padding:6px 0 8px;position:relative;min-width:240px}
 .sys-section-label{padding:6px 16px 4px;font-size:9.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#93c5fd;border-left:3px solid #3B82F6;margin-bottom:2px;cursor:pointer;display:flex;align-items:center;justify-content:space-between}
 .sys-section-label svg{color:#93c5fd;transition:transform .35s cubic-bezier(.34,1.56,.64,1)}
 .sys-items-wrap{max-height:0;overflow:hidden;transition:max-height .4s cubic-bezier(.34,1.56,.64,1),opacity .25s ease;opacity:0}
 .sys-section:hover .sys-items-wrap,.sys-section.expanded .sys-items-wrap{max-height:260px;opacity:1}
 .sys-section:hover .sys-section-label svg,.sys-section.expanded .sys-section-label svg{transform:rotate(180deg)}
+
+/* ───────── Left panel = Ocean Finance Pendency: nav look, pull-tab handle, Space key, hover peek ───────── */
+#sidebar-el{width:256px}
+#sidebar-nav .sec-label{font-family:"Segoe UI",system-ui,sans-serif;position:relative;padding:14px 16px 6px 18px;font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#fff;margin-top:2px}
+#sidebar-nav .sec-label::after{content:'';position:absolute;left:18px;bottom:0;width:22px;height:2px;border-radius:2px;background:#3B82F6}
+#sidebar-nav a,#sys-section a{font-size:13px!important;font-weight:400!important;color:#D3E0F2!important;background:transparent!important;margin:2px 12px 2px 14px!important;padding:7px 6px 7px 8px!important;border-radius:8px!important}
+#sys-section a{margin:1px 6px!important;padding:6px 14px!important;font-size:12px!important;color:rgba(220,232,245,.75)!important}
+#sidebar-nav a[style*="rgba(255,255,255,0.14)"],#sys-section a[style*="rgba(255,255,255,0.14)"]{background:rgba(255,255,255,.08)!important;color:#fff!important;font-weight:500!important}
+#sidebar-nav a:hover,#sys-section a:hover{padding-left:12px!important;background:rgba(255,255,255,.05)!important;color:#F0F6FC!important}
+#sys-section a:hover{padding-left:18px!important;background:rgba(255,255,255,.07)!important}
+.nav-glide{left:3px}
+body.sb-hidden #navGlide{display:none}
+#sidebar-el{transition:width .3s cubic-bezier(.22,1,.36,1),min-width .3s cubic-bezier(.22,1,.36,1),margin .3s cubic-bezier(.22,1,.36,1),opacity .16s ease,box-shadow .3s ease}
+body.sb-hidden #sidebar-el{width:0!important;min-width:0!important;margin-right:0!important;opacity:0;overflow:hidden!important;box-shadow:none!important;pointer-events:none;transition:width .22s cubic-bezier(.55,0,.45,1),min-width .22s cubic-bezier(.55,0,.45,1),margin .22s cubic-bezier(.55,0,.45,1),opacity .12s ease,box-shadow .18s ease}
+body.sb-anim #sidebar-el{overflow:hidden!important}
+body.sb-anim #sidebar-el *{white-space:nowrap}
+.sb-handle{position:fixed;top:50%;left:256px;transform:translate(-1px,-50%);width:18px;height:70px;border:0;border-radius:0;padding:0;display:flex;align-items:center;justify-content:center;color:#9DBBE3;cursor:pointer;z-index:60;opacity:1;overflow:visible;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 70' preserveAspectRatio='none'%3E%3Cpath d='M0 0C0 10 18 6 18 18V52C18 64 0 60 0 70Z' fill='%23173E76'/%3E%3C/svg%3E") no-repeat center/100% 100%;filter:drop-shadow(3px 0 4px rgba(15,31,46,.22));transition:left .3s cubic-bezier(.22,1,.36,1),width .2s ease,filter .2s,color .15s,background .15s}
+.sb-handle svg{width:11px;height:11px;margin-left:-2px;transition:transform .25s ease,margin .2s ease}
+.sb-handle:hover svg{margin-left:0}
+.sb-handle svg.sb-chev{transition:transform .35s cubic-bezier(.22,1,.36,1)}
+.sb-handle:hover,.sb-handle:focus-visible{width:24px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 70' preserveAspectRatio='none'%3E%3Cpath d='M0 0C0 10 18 6 18 18V52C18 64 0 60 0 70Z' fill='%23204A87'/%3E%3C/svg%3E") no-repeat center/100% 100%;color:#fff;filter:drop-shadow(3px 0 6px rgba(15,31,46,.32))}
+.sb-handle:focus,.sb-handle:focus-visible{outline:none}
+body.sb-hidden .sb-handle{left:0;transform:translate(0,-50%);transition:left .22s cubic-bezier(.55,0,.45,1),width .2s ease,filter .2s,color .15s,background .15s}
+body.sb-hidden .sb-handle svg.sb-chev{transform:rotate(180deg)}
+.sb-handle .sb-pin{display:none}
+body.sb-hidden.sb-peek:not(.sb-peek-out) .sb-handle .sb-chev{display:none}
+body.sb-hidden.sb-peek:not(.sb-peek-out) .sb-handle .sb-pin{display:block;animation:sbPinIn .2s ease both}
+@keyframes sbPinIn{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
+.sb-edge{display:none;position:fixed;left:0;top:0;bottom:0;width:10px;z-index:964}
+body.sb-hidden:not(.sb-peek) .sb-edge{display:block}
+body.sb-snap #sidebar-el,body.sb-snap .sb-handle{transition:none!important;animation:none!important}
+body.sb-hidden.sb-peek #sidebar-el{position:fixed!important;left:0;top:0;bottom:0;height:auto!important;margin:0!important;width:256px!important;min-width:256px!important;opacity:1;pointer-events:auto;overflow-y:auto!important;overflow-x:hidden!important;z-index:965!important;box-shadow:10px 0 32px rgba(15,31,46,.30)!important;transition:none;animation:sbPeekIn .3s cubic-bezier(.22,1,.36,1) both}
+body.sb-hidden.sb-peek.sb-peek-out #sidebar-el{animation:sbPeekOut .2s cubic-bezier(.55,0,.45,1) both}
+@keyframes sbPeekIn{from{transform:translateX(-100%);opacity:.4}to{transform:none;opacity:1}}
+@keyframes sbPeekOut{from{transform:none;opacity:1}to{transform:translateX(-100%);opacity:.4}}
+body.sb-hidden.sb-peek .sb-handle{left:256px;transform:translate(-1px,-50%);z-index:966;transition:left .28s cubic-bezier(.4,0,.2,1),width .2s ease,filter .2s,color .15s,background .15s}
+body.sb-hidden.sb-peek.sb-peek-out .sb-handle{left:0;transform:translate(0,-50%);transition:left .22s cubic-bezier(.4,0,.2,1)}
+body.sb-opening #sidebar-el > *,body.sb-hidden.sb-peek:not(.sb-peek-out) #sidebar-el > *{animation:sbRowIn .38s cubic-bezier(.22,1,.36,1) both}
+body.sb-opening #sidebar-el > :nth-child(1),body.sb-hidden.sb-peek #sidebar-el > :nth-child(1){animation-delay:40ms}
+body.sb-opening #sidebar-el > :nth-child(2),body.sb-hidden.sb-peek #sidebar-el > :nth-child(2){animation-delay:100ms}
+body.sb-opening #sidebar-el > :nth-child(3),body.sb-hidden.sb-peek #sidebar-el > :nth-child(3){animation-delay:160ms}
+@keyframes sbRowIn{from{opacity:0;transform:translateX(-14px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){#sidebar-el,.sb-handle{transition:none}body.sb-opening #sidebar-el > *,body.sb-peek #sidebar-el > *,body.sb-peek #sidebar-el{animation:none!important}}
 </style>
 </head>
 <body>
@@ -905,21 +942,7 @@ var SIDEBAR_BG = '#173E76'; // lightened sidebar navy — was #0D2B5E (too dark)
 var SKY_HTML = "<!-- Sky: follows the time of day (sun, clouds, sunset glow, moon and stars) --><div class=\"sb-sky\" aria-hidden=\"true\"><div class=\"sb-tint\"></div><div class=\"sb-stars\"><i style=\"left:52%;top:8px;animation-delay:0.0s\"></i><i style=\"left:60%;top:20px;animation-delay:1.2s\"></i><i style=\"left:68%;top:6px;animation-delay:0.6s\"></i><i style=\"left:74%;top:26px;animation-delay:2.1s\"></i><i style=\"left:80%;top:12px;animation-delay:1.6s\"></i><i style=\"left:88%;top:22px;animation-delay:0.3s\"></i><i style=\"left:93%;top:6px;animation-delay:2.6s\"></i><i style=\"left:57%;top:32px;animation-delay:1.9s\"></i><i style=\"left:84%;top:34px;animation-delay:0.9s\"></i><i style=\"left:64%;top:40px;animation-delay:2.4s\"></i><i style=\"left:96%;top:30px;animation-delay:1.1s\"></i><i style=\"left:47%;top:18px;animation-delay:2.8s\"></i></div><div class=\"sb-sun\"></div><div class=\"sb-moon\"></div><svg width=\"0\" height=\"0\" style=\"position:absolute\"><defs><linearGradient id=\"cg\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#FFFFFF\"/><stop offset=\".65\" stop-color=\"#EAF2FC\"/><stop offset=\"1\" stop-color=\"#BFD3EC\"/></linearGradient></defs></svg><div class=\"sb-cloud c1\"><svg viewBox=\"0 0 64 26\"><path d=\"M10 24h44c4.4 0 8-3 8-7s-3.4-6.8-7.6-6.8c-.6-4.8-4.8-8.4-9.8-8.4-3.6 0-6.8 1.9-8.5 4.8-1.3-.8-2.8-1.2-4.4-1.2-4.6 0-8.4 3.5-8.8 8C8.6 13.5 4 15.4 4 19c0 2.8 2.7 5 6 5z\" fill=\"url(#cg)\"/></svg></div><div class=\"sb-cloud c2\"><svg viewBox=\"0 0 64 26\"><path d=\"M10 24h44c4.4 0 8-3 8-7s-3.4-6.8-7.6-6.8c-.6-4.8-4.8-8.4-9.8-8.4-3.6 0-6.8 1.9-8.5 4.8-1.3-.8-2.8-1.2-4.4-1.2-4.6 0-8.4 3.5-8.8 8C8.6 13.5 4 15.4 4 19c0 2.8 2.7 5 6 5z\" fill=\"url(#cg)\"/></svg></div><div class=\"sb-cloud c5\"><svg viewBox=\"0 0 64 26\"><path d=\"M10 24h44c4.4 0 8-3 8-7s-3.4-6.8-7.6-6.8c-.6-4.8-4.8-8.4-9.8-8.4-3.6 0-6.8 1.9-8.5 4.8-1.3-.8-2.8-1.2-4.4-1.2-4.6 0-8.4 3.5-8.8 8C8.6 13.5 4 15.4 4 19c0 2.8 2.7 5 6 5z\" fill=\"url(#cg)\"/></svg></div><div class=\"sb-cloud c6\"><svg viewBox=\"0 0 64 26\"><path d=\"M10 24h44c4.4 0 8-3 8-7s-3.4-6.8-7.6-6.8c-.6-4.8-4.8-8.4-9.8-8.4-3.6 0-6.8 1.9-8.5 4.8-1.3-.8-2.8-1.2-4.4-1.2-4.6 0-8.4 3.5-8.8 8C8.6 13.5 4 15.4 4 19c0 2.8 2.7 5 6 5z\" fill=\"url(#cg)\"/></svg></div><div class=\"sb-haze\"></div><div class=\"sb-cloud c3\"><svg viewBox=\"0 0 64 26\"><path d=\"M10 24h44c4.4 0 8-3 8-7s-3.4-6.8-7.6-6.8c-.6-4.8-4.8-8.4-9.8-8.4-3.6 0-6.8 1.9-8.5 4.8-1.3-.8-2.8-1.2-4.4-1.2-4.6 0-8.4 3.5-8.8 8C8.6 13.5 4 15.4 4 19c0 2.8 2.7 5 6 5z\" fill=\"url(#cg)\"/></svg></div></div>";
 
 var EMPTY_ART = "<svg viewBox=\"0 0 160 70\"><defs><clipPath id=\"esClip\"><rect width=\"160\" height=\"70\"/></clipPath></defs><g clip-path=\"url(#esClip)\"><circle cx=\"128\" cy=\"18\" r=\"8\" fill=\"#FDE68A\" opacity=\".8\"/><g class=\"es-ship\"><rect x=\"66\" y=\"30\" width=\"7\" height=\"8\" fill=\"#E6EDF6\"/><rect x=\"66\" y=\"28.5\" width=\"7\" height=\"2\" fill=\"#C8553D\"/><rect x=\"76\" y=\"34\" width=\"6\" height=\"4.5\" fill=\"#3B6EA8\"/><rect x=\"82.6\" y=\"34\" width=\"6\" height=\"4.5\" fill=\"#E0A43A\"/><rect x=\"89.2\" y=\"34\" width=\"6\" height=\"4.5\" fill=\"#2E8B8B\"/><path d=\"M58 38.5H100L105 37.5L101 45Q100 46.5 98 46.5H63Q61 46.5 60 45Z\" fill=\"#1E3A5F\"/><path d=\"M60.5 44H102L101 45Q100 46.5 98 46.5H63Q61 46.5 60.5 45Z\" fill=\"#B5483A\"/></g><g class=\"es-wave\" fill=\"#BFDBFE\" opacity=\".8\"><path d=\"M0 46 Q10 42 20 46 T40 46 T60 46 T80 46 T100 46 T120 46 T140 46 T160 46 T180 46 T200 46 V70 H0Z\"/></g><g class=\"es-wave\" fill=\"#93C5FD\" opacity=\".6\" style=\"animation-duration:6s;animation-direction:reverse\"><path d=\"M0 52 Q10 48 20 52 T40 52 T60 52 T80 52 T100 52 T120 52 T140 52 T160 52 T180 52 T200 52 V70 H0Z\"/></g></g></svg>";
-window.__sbHidden = false; window.__smSyncAt = Date.now();
-function toggleSidebar() {
-  window.__sbHidden = !window.__sbHidden;
-  var sb = document.getElementById('sidebar-el'); if (sb) sb.classList.toggle('collapsed', window.__sbHidden);
-  document.body.classList.toggle('sidebar-hidden', window.__sbHidden);
-}
-(function(){
-  var rv = document.createElement('div'); rv.className = 'sidebar-reveal'; rv.title = 'Expand sidebar'; rv.onclick = toggleSidebar;
-  rv.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#B5D4F4" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="13 17 18 12 13 7"/><polyline points="6 17 11 12 6 7"/></svg>';
-  document.addEventListener('DOMContentLoaded', function(){ document.body.appendChild(rv); });
-  if (document.body) document.body.appendChild(rv);
-  var sx = 0, sy = 0;
-  document.addEventListener('touchstart', function(e){ sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, {passive:true});
-  document.addEventListener('touchend', function(e){ var dx = e.changedTouches[0].clientX - sx, dy = Math.abs(e.changedTouches[0].clientY - sy); if (dy > 80) return; if (dx > 60 && window.__sbHidden) toggleSidebar(); if (dx < -60 && !window.__sbHidden) toggleSidebar(); }, {passive:true});
-})();
+window.__smSyncAt = Date.now();
 function toggleUserMenu(){
   var dd = document.getElementById('userDropdown'), btn = document.getElementById('user-menu-btn');
   if (!btn) return;
@@ -3133,21 +3156,20 @@ function sidebarNav(){
     var r = (currentUser && currentUser.role||'').toLowerCase();
     return r==='admin'||r==='hr';
   })();
-  return '<div style="font-size:9px;font-weight:700;letter-spacing:0.1em;color:rgba(255,255,255,0.3);padding:6px 8px 5px;text-transform:uppercase;">Reports</div>'
-    +'<div style="display:flex;flex-direction:column;gap:1px;">'
+  return '<div style="display:flex;flex-direction:column;gap:0;">'
       +navItem('Sales Performance',state.page==='sales',IC.bar,'page','sales')
       +navItem('Tradelane Insights',state.page==='tradelane',IC.route,'page','tradelane')
       +navItem('Customer Insights',state.page==='customers',IC.person,'page','customers')
       +navItem('Agent Insights',state.page==='agents',IC.headset,'page','agents')
-      +'<div style="height:1px;background:rgba(255,255,255,0.07);margin:7px 6px;"></div>'
+      +'<div class="sec-label">Pendency</div>'
       +navItem('Operation Pendency',state.page==='op',IC.clip,'page','op')
       +navItem('Finance Pendency',state.page==='finance',IC.dollar,'page','finance')
       +navItem('Accounts Receivable',state.page==='ar',IC.clip,'page','ar')
+      +'<div class="sec-label">Incentive</div>'
       +navItem('Incentive',state.page==='incentive',IC.award,'page','incentive')
       +navItem('Incentive Demo',state.page==='incdemo',IC.award,'page','incdemo')
-      +'<div style="height:1px;background:rgba(255,255,255,0.07);margin:7px 6px;"></div>'
+      +'<div class="sec-label">Tools</div>'
       +crmNavItem()
-    +'</div>'
     +'</div>';
 }
 
@@ -3168,7 +3190,7 @@ function sidebar(){
   var now = new Date();
   var ts = now.getHours().toString().padStart(2,'0')+':'+now.getMinutes().toString().padStart(2,'0')+':'+now.getSeconds().toString().padStart(2,'0');
 
-  return '<aside id="sidebar-el"'+(window.__sbHidden?' class="collapsed"':'')+' style="background:'+SIDEBAR_BG+';display:flex;flex-direction:column;height:100%;">'
+  return '<aside id="sidebar-el" style="background:'+SIDEBAR_BG+';display:flex;flex-direction:column;height:100%;">'
     +'<div id="sbHeader" class="sb-hdr sky-'+skyMode()+'" style="position:relative;overflow:hidden;padding:14px 14px 12px;display:flex;flex-direction:column;gap:6px;flex-shrink:0;background:linear-gradient(135deg, #2a4d8f 0%, #1F3A6E 55%, #16294f 100%);border-bottom:1px solid rgba(255,255,255,0.08);min-width:240px;">'
       +'<img src="'+SB_BG+'" style="position:absolute;top:0;right:0;width:45%;height:100%;object-fit:cover;object-position:right center;opacity:.4;pointer-events:none;mix-blend-mode:screen;mask-image:linear-gradient(to left, black 40%, transparent 100%);-webkit-mask-image:linear-gradient(to left, black 40%, transparent 100%)" alt=""/>'
       +SKY_HTML
@@ -3179,9 +3201,8 @@ function sidebar(){
         +'<div><div style="font-size:16px;font-weight:700;color:#F0F6FC;line-height:1.2">STSPL Ocean</div><div style="font-size:11.5px;color:rgba(181,212,244,.85);margin-top:1px;font-weight:500">Sales Performance</div></div>'
       +'</div>'
       +'<div style="height:12px;display:flex;align-items:center;justify-content:flex-end;position:relative;z-index:1;min-width:0;"><span id="sidebar-subrole" style="display:none;font-size:10px;font-weight:700;letter-spacing:.08em;color:rgba(181,212,244,.85);text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;">'+(currentUser ? currentUser.name+' · '+(currentUser.role||'') : '')+'</span></div>'
-      +'<div class="sbc-collapse" onclick="toggleSidebar()" title="Hide sidebar"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="11 17 6 12 11 7"/><polyline points="18 17 13 12 18 7"/></svg></div>'
     +'</div>'
-    +'<nav id="sidebar-nav" style="flex:1;overflow-y:auto;padding:10px;overscroll-behavior:contain;min-width:240px;">'
+    +'<nav id="sidebar-nav" style="flex:1;overflow-y:auto;padding:4px 0 10px;overscroll-behavior:contain;min-width:240px;">'
       +sidebarNav()
     +'</nav>'
     +sysNavHtml()
@@ -14816,6 +14837,46 @@ window.fpMatch = window.fpMatch || function(hay, q){
   var sp=document.createElement('span');sp.className='rpl';sp.style.cssText='width:'+size+'px;height:'+size+'px;left:'+(e.clientX-r.left-size/2)+'px;top:'+(e.clientY-r.top-size/2)+'px';
   clip.appendChild(sp);host.appendChild(clip);setTimeout(function(){clip.remove()},600);
  },{passive:true});
+}catch(e){}})();
+</script>
+<script id="sar-sb-hide">
+/* Left panel hide / show - ported from Ocean Finance Pendency: pull-tab handle, Space key, hover peek */
+(function(){try{
+  function SB(){return document.getElementById('sidebar-el')}
+  var h=document.createElement('button');h.type='button';h.className='sb-handle';h.style.display='none';
+  h.innerHTML='<svg class="sb-chev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg><svg class="sb-pin" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4.5l-4 4l-4 1.5l-1.5 1.5l7 7l1.5-1.5l1.5-4l4-4"/><path d="M9 15l-4.5 4.5"/><path d="M14.5 4l5.5 5.5"/></svg>';
+  document.body.appendChild(h);
+  var edge=document.createElement('div');edge.className='sb-edge';edge.setAttribute('aria-hidden','true');document.body.appendChild(edge);
+  var B=document.body;
+  function set(hidden){
+    B.classList.add('sb-anim');clearTimeout(set._t);set._t=setTimeout(function(){B.classList.remove('sb-anim')},380);
+    var wasPeek=B.classList.contains('sb-peek');B.classList.remove('sb-peek','sb-peek-out');
+    if(!hidden&&B.classList.contains('sb-hidden')&&!wasPeek){B.classList.add('sb-opening');clearTimeout(set._o);set._o=setTimeout(function(){B.classList.remove('sb-opening')},650)}
+    B.classList.toggle('sb-hidden',hidden);
+    h.title=hidden?'Show the menu (Space)':'Hide the menu (Space)';h.setAttribute('aria-label',h.title);h.setAttribute('aria-expanded',hidden?'false':'true');
+    setTimeout(function(){window.dispatchEvent(new Event('resize'))},360);
+  }
+  set(false);
+  h.addEventListener('click',function(){set(!B.classList.contains('sb-hidden'));h.blur()});
+  var peekIn=null,peekOut=null;
+  function peekOpen(){clearTimeout(peekOut);B.classList.remove('sb-peek-out');if(B.classList.contains('sb-peek'))return;B.classList.add('sb-peek');h.title='Keep the menu open (Space)'}
+  function peekClose(){if(!B.classList.contains('sb-peek'))return;B.classList.add('sb-peek-out');
+    peekOut=setTimeout(function(){B.classList.add('sb-snap');B.classList.remove('sb-peek','sb-peek-out');requestAnimationFrame(function(){requestAnimationFrame(function(){B.classList.remove('sb-snap')})});if(B.classList.contains('sb-hidden'))h.title='Show the menu (Space)'},220)}
+  function inside(el){return !!el&&((el.closest&&el.closest('#sidebar-el'))||h.contains(el)||el===edge)}
+  [h,edge].forEach(function(el){el.addEventListener('mouseenter',function(){if(!B.classList.contains('sb-hidden'))return;clearTimeout(peekIn);peekIn=setTimeout(peekOpen,250)})});
+  edge.addEventListener('mouseleave',function(e){if(!inside(e.relatedTarget))clearTimeout(peekIn)});
+  document.addEventListener('mouseover',function(e){if(B.classList.contains('sb-peek')&&inside(e.target)){clearTimeout(peekOut);B.classList.remove('sb-peek-out')}});
+  document.addEventListener('mouseout',function(e){if(!(e.target.closest&&e.target.closest('#sidebar-el'))&&e.target!==h)return;clearTimeout(peekIn);if(inside(e.relatedTarget))return;clearTimeout(peekOut);peekOut=setTimeout(peekClose,180)});
+  document.addEventListener('keydown',function(e){
+    if(e.code!=='Space'&&e.key!==' ')return;
+    if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey)return;
+    var t=e.target,tag=t&&t.tagName;
+    if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT'||(t&&t.isContentEditable))return;
+    var ls=document.getElementById('login-screen');if(!SB()||(ls&&ls.offsetParent))return;
+    e.preventDefault();set(!B.classList.contains('sb-hidden'));
+  });
+  // show the tab only while the dashboard (not the login screen) is up
+  new MutationObserver(function(){h.style.display=SB()&&SB().offsetParent!==null||B.classList.contains('sb-hidden')?'':'none'}).observe(document.getElementById('app')||B,{childList:true,subtree:true});
 }catch(e){}})();
 </script>
 </body>
