@@ -1121,7 +1121,7 @@ function buildZoneAggregates(){
     for (var i = 0; i < allDrillRows.length; i++) {
       var r = allDrillRows[i];
       if (_flA && _flA.indexOf(r.lob) === -1) continue;
-      if (_frA && (!r._sp || _frA.indexOf(r._sp) === -1)) continue;
+      if (_frA && !repFilterHit(_frA, r)) continue;
       if (_rlsK && _rlsK.indexOf(r._sp) === -1 && _rlsK.indexOf(normalizeName(r._sp)) === -1) continue;   // same test as model()'s _kpiDrillFilter
 
       var zk = r._zone || '__CROSS__';
@@ -2590,7 +2590,7 @@ function model(){
   var _fr_rg = state.filterReps&&state.filterReps.length>0 ? state.filterReps.map(function(x){return normalizeName(x);}) : null;
   var _rlsReps_kpi = _getRLSReps().map(function(n){ return normalizeName(n); });
   var _rls_kpi = _rlsReps_kpi.length > 0 ? _rlsReps_kpi : null;
-  function _kpiDrillFilter(r){ return idxs.some(function(i){return months26[i]===r._ml;})&&(!_rls_kpi||_rls_kpi.indexOf(r._sp)>-1||_rls_kpi.indexOf(normalizeName(r._sp))>-1)&&(!_fl_rg||_fl_rg.indexOf(r.lob)>-1)&&(!_fz_rg||((_fz_rg.indexOf('Cross Sales')>-1&&!r._zone)||(_fz_rg.indexOf(r._zone)>-1)))&&(!_fr_rg||(_fr_rg.indexOf(r._sp)>-1)); }
+  function _kpiDrillFilter(r){ return idxs.some(function(i){return months26[i]===r._ml;})&&(!_rls_kpi||_rls_kpi.indexOf(r._sp)>-1||_rls_kpi.indexOf(normalizeName(r._sp))>-1)&&(!_fl_rg||_fl_rg.indexOf(r.lob)>-1)&&(!_fz_rg||((_fz_rg.indexOf('Cross Sales')>-1&&!r._zone)||(_fz_rg.indexOf(r._zone)>-1)))&&(!_fr_rg||repFilterHit(_fr_rg,r)); }
   var gpGrand;
   if (allDrillRows&&allDrillRows.length>0) {
     gpGrand = allDrillRows.filter(_kpiDrillFilter).reduce(function(s,r){return s+(r.g||0);},0);
@@ -2607,7 +2607,7 @@ function model(){
         && (!_rls_kpi||_rls_kpi.indexOf(r._sp)>-1||_rls_kpi.indexOf(normalizeName(r._sp))>-1)
         && (!_fl_sg||_fl_sg.indexOf(r.lob)>-1)
         && (!_fz_sg||((_fz_sg.indexOf('Cross Sales')>-1&&!r._zone)||(_fz_sg.indexOf(r._zone)>-1)))
-        && (!_fr_sg||(_fr_sg.indexOf(r._sp)>-1));
+        && (!_fr_sg||repFilterHit(_fr_sg,r));
     }).length;
   } else if (_fl_sg) {
     shipGrand = sum(filteredRepsForModel.map(function(r){return sum(idxs.map(function(i){var m=months26[i]; return _fl_sg.reduce(function(s,lob){return s+((r.lobData&&r.lobData[lob]&&r.lobData[lob][m]&&r.lobData[lob][m].ship)||0);},0);}));}));
@@ -3970,7 +3970,7 @@ function customerPage(){
       allDrillRows.forEach(function(r){
         if (_cLobFilter.indexOf(r.lob) === -1) return;
         if (!_cActiveMonsSet[r._ml]) return;
-        if (_frNorm.length > 0 && _frNorm.indexOf(r._sp) === -1) return;
+        if (_frNorm.length > 0 && !repFilterHit(_frNorm, r)) return;
         var cust = (r.customer||'').trim().toLowerCase();
         if (!cust || cust === '-' || cust === 'n/a') return;
         if (!_cCustCounts[cust]) _cCustCounts[cust] = {ships:0, gp:0, rev:0, tons:0, teu:0};
@@ -4399,7 +4399,7 @@ function agentPage(){
       allDrillRows.forEach(function(r){
         if (_aLobFilter.indexOf(r.lob) === -1) return;
         if (!_aActiveMonsSet[r._ml]) return;
-        if (_frNormA.length > 0 && _frNormA.indexOf(r._sp) === -1) return;
+        if (_frNormA.length > 0 && !repFilterHit(_frNormA, r)) return;
         var agents = [];
         if (r.destAgent) agents.push((r.destAgent||'').trim().toLowerCase());
         if (r.originAgent && r.originAgent !== r.destAgent) agents.push((r.originAgent||'').trim().toLowerCase());
@@ -5098,7 +5098,7 @@ function tradelanePivotTable(lobData, activeLob, brandC, filterLobs, effectiveRe
       activeMons.forEach(function(m){ _gtActiveMonsSet[m] = true; });
       allDrillRows.forEach(function(r){
         if (!_lobPassesFilter(r.lob, filterLobs)) return;
-        if (effectiveReps && effectiveReps.length > 0 && effectiveReps.indexOf(r._sp) === -1) return;
+        if (effectiveReps && effectiveReps.length > 0 && !repFilterHit(effectiveReps, r)) return;
         if (!_gtActiveMonsSet[r._ml]) return;
         var _eRev = effectiveRevenue(r);
         _gtGrand.shipments++; _gtGrand.gp += r.g||0; _gtGrand.revenue += _eRev; _gtGrand.tons += r.tons||0; _gtGrand.teu += r.t||0;
@@ -5154,7 +5154,7 @@ function tradelanePivotTable(lobData, activeLob, brandC, filterLobs, effectiveRe
     allDrillRows.forEach(function(r){
       if (!r._tg) { return; }
       if (!_lobPassesFilter(r.lob, filterLobs)) return;
-      if (effectiveReps && effectiveReps.length > 0 && effectiveReps.indexOf(r._sp) === -1) return;
+      if (effectiveReps && effectiveReps.length > 0 && !repFilterHit(effectiveReps, r)) return;
       var inActive = _fyGroups ? !!_tgFyMonsSet[r._ml] : !!_tgActiveMonsSet[r._ml];
       if (!inActive) return;
       var tg = r._tg;
@@ -6652,7 +6652,7 @@ function _incentivePageInner(foldQ, pre){
     var why = _incRmReason(row);
     if (row._dn) bump(byRep[row._dn] || (byRep[row._dn] = newAgg()), ci, g, isCore, why, row);
     if (fz && fz.indexOf(row._zone || 'Cross Sales') === -1) return;
-    if (fr && (!row._sp || fr.indexOf(row._sp) === -1)) return;
+    if (fr && !repFilterHit(fr, row)) return;
     if (rls.length && rls.indexOf(row._sp) === -1 && rls.indexOf(normalizeName(row._sp)) === -1) return;
     bump(gAgg, ci, g, isCore, why, row);
     var zk = row._zone || 'Cross Sales';
@@ -12181,6 +12181,16 @@ function getDrillMapping(){
   return _drillMapping;
 }
 
+// A job row belongs to a selected rep when its raw Sales Person (_sp) OR its mapping Display Name (_dn) is in the
+// list. Display names can merge several raw names (e.g. Priyanka Singh + Nomination Sales), so matching on the raw
+// name alone dropped the merged jobs from totals whenever a Rep filter was on (14-Dec-2026).
+function repFilterHit(list, row){
+  if (!list || !list.length) return true;
+  if (row._sp && list.indexOf(row._sp) > -1) return true;
+  if (row._dn && list.indexOf(normalizeName(row._dn)) > -1) return true;
+  return false;
+}
+
 // Mirror of backend normalizeName — strips pipe-suffixes, lowercases, collapses spaces
 function normalizeName(name){
   return String(name||'').split('|')[0].toLowerCase().replace(/\s+/g,' ').trim();
@@ -12331,7 +12341,13 @@ function computeDrillResult(entity, metric, month){
     var sp = row._sp; // normalizeName(rawSalesPersonName) from server
     if (isGT){
       // Grand Total — apply zone/rep/RLS filter
-      if (_spFilterSet && !_spFilterSet[row._sp]) continue;
+      if (_spFilterSet && !_spFilterSet[row._sp]) {
+        // a Rep filter also matches jobs under the rep's Display Name (merged raw names), unless an RLS limit is on
+        var _dnOk = _fr.length > 0 && !_rlsZones.length && !_rlsName && row._dn
+          && _fr.map(function(n){return normalizeName(n);}).indexOf(normalizeName(row._dn)) > -1
+          && (_fz.length === 0 || _fz.indexOf(row._zone) > -1);
+        if (!_dnOk) continue;
+      }
     } else if (entity === 'Cross Sales'){
       // Cross Sales = unmapped rows only
       if (row._zone) continue;
@@ -12340,7 +12356,7 @@ function computeDrillResult(entity, metric, month){
       if (isZoneEntity) {
         // Zone: row._zone must match, AND respect global Rep filter if active
         if (row._zone !== entity) continue;
-        if (_fr.length > 0 && _fr.map(function(n){return normalizeName(n);}).indexOf(row._sp) === -1) continue;
+        if (_fr.length > 0 && !repFilterHit(_fr.map(function(n){return normalizeName(n);}), row)) continue;
       } else {
         // Rep: row._dn must match display name
         var repMatch = row._dn === entity;
