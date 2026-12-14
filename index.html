@@ -134,6 +134,63 @@ function crmBase(){
   return test ? 'https://connecttrn.sarlogisolutions.com' : 'https://connect.sarlogisolutions.com';
 }
 </script>
+<style id="sb-sky-css">
+/* ── Sidebar header sky (day / dusk / night) ── */
+.sb-sky{position:absolute;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+.sb-tint{position:absolute;inset:0;opacity:0;transition:opacity 1.5s,background 1.5s}
+.sb-hdr.sky-dusk .sb-tint{opacity:1;background:linear-gradient(160deg,rgba(251,146,60,.0) 30%,rgba(251,146,60,.28) 75%,rgba(244,114,182,.25))}
+.sb-hdr.sky-night .sb-tint{opacity:1;background:linear-gradient(180deg,rgba(2,6,23,.55),rgba(15,23,42,.25))}
+.sb-hdr.sky-dawn .sb-tint{opacity:1;background:linear-gradient(160deg,rgba(253,186,116,.0) 30%,rgba(253,186,116,.22) 75%,rgba(196,181,253,.22))}
+.sb-sun,.sb-moon{position:absolute;right:16px;top:9px;width:14px;height:14px;border-radius:50%;opacity:0;transition:opacity 1.5s,transform 1.5s}
+.sb-sun{background:radial-gradient(circle,#FDE68A 0 45%,#FBBF24 60%,rgba(251,191,36,0) 72%);box-shadow:0 0 18px 6px rgba(253,224,71,.35);animation:sunGlow 4s ease-in-out infinite}
+.sb-moon{background:#E5EDF8;box-shadow:inset -4px -1px 0 0 #C7D4E6,0 0 14px 3px rgba(229,237,248,.35)}
+.sb-hdr.sky-day .sb-sun{opacity:.9}
+.sb-hdr.sky-dusk .sb-sun,.sb-hdr.sky-dawn .sb-sun{opacity:.9;transform:translateY(14px) scale(1.15);filter:hue-rotate(-20deg) saturate(1.3)}
+.sb-hdr.sky-night .sb-moon{opacity:.95}
+@keyframes sunGlow{0%,100%{box-shadow:0 0 14px 4px rgba(253,224,71,.3)}50%{box-shadow:0 0 22px 8px rgba(253,224,71,.45)}}
+.sb-stars{position:absolute;inset:0;opacity:0;transition:opacity 1.5s}
+.sb-hdr.sky-night .sb-stars{opacity:1}
+.sb-stars i{position:absolute;width:2px;height:2px;border-radius:50%;background:#fff;animation:twinkle 3s ease-in-out infinite}
+@keyframes twinkle{0%,100%{opacity:.25;transform:scale(.8)}50%{opacity:1;transform:scale(1.3)}}
+.sb-cloud{position:absolute;opacity:0;transition:opacity 1.5s;animation:cloudDrift 70s linear infinite;will-change:transform}
+.sb-cloud svg{display:block;width:100%;height:auto;filter:drop-shadow(0 2px 3px rgba(15,31,46,.18))}
+.sb-cloud.c1{top:6px;width:44px;animation-duration:75s;animation-delay:-20s}
+.sb-cloud.c2{top:22px;width:30px;animation-duration:105s;animation-delay:-70s}
+.sb-cloud.c3{top:2px;width:22px;animation-duration:140s;animation-delay:-5s;filter:blur(.6px)}
+.sb-cloud svg{animation:cloudPuff 9s ease-in-out infinite}
+.sb-cloud.c2 svg{animation-delay:-3s}.sb-cloud.c3 svg{animation-delay:-6s}
+.sb-hdr.sky-day .sb-cloud.c1{opacity:.55}.sb-hdr.sky-day .sb-cloud.c2{opacity:.42}.sb-hdr.sky-day .sb-cloud.c3{opacity:.3}
+.sb-hdr.sky-dusk .sb-cloud,.sb-hdr.sky-dawn .sb-cloud{opacity:.4}
+.sb-hdr.sky-dusk .sb-cloud svg,.sb-hdr.sky-dawn .sb-cloud svg{filter:drop-shadow(0 2px 3px rgba(15,31,46,.18)) sepia(.5) saturate(2.2) hue-rotate(-25deg)}
+.sb-hdr.sky-night .sb-cloud{opacity:.12}
+@keyframes cloudDrift{from{transform:translateX(280px)}to{transform:translateX(-60px)}}
+@keyframes cloudPuff{0%,100%{transform:scale(1)}50%{transform:scale(1.04,1.07)}}
+@media (prefers-reduced-motion:reduce){.sb-cloud,.sb-stars i,.sb-sun{animation:none!important}}
+
+/* Day sky v2: soft bloom, hazy far clouds, sun glints, slow light sweep (plane strip untouched) */
+.sb-hdr.sky-day .sb-tint{opacity:1;background:radial-gradient(ellipse at 90% 0%,rgba(150,200,255,.5),rgba(150,200,255,0) 60%)}
+.sb-sun::before{content:"";position:absolute;left:50%;top:50%;width:70px;height:70px;margin:-35px 0 0 -35px;border-radius:50%;opacity:0;pointer-events:none;
+ background:radial-gradient(circle,rgba(255,244,200,.55),rgba(255,244,200,.18) 45%,rgba(255,244,200,0) 70%);transition:opacity 1.5s;animation:sbBloom 6s ease-in-out infinite}
+.sb-hdr.sky-day .sb-sun::before{opacity:1}
+@keyframes sbBloom{50%{transform:scale(1.12);opacity:.75}}
+.sb-cloud.c5{top:30px;width:56px;animation-duration:150s;animation-delay:-60s;filter:blur(1.4px)}
+.sb-cloud.c6{top:44px;width:40px;animation-duration:180s;animation-delay:-110s;filter:blur(1.8px)}
+.sb-hdr.sky-day .sb-cloud.c5{opacity:.22}.sb-hdr.sky-day .sb-cloud.c6{opacity:.16}
+.sb-haze{position:absolute;left:0;right:0;bottom:0;height:34px;opacity:0;transition:opacity 1.5s;background:linear-gradient(to top,rgba(190,220,255,.22),rgba(190,220,255,0))}
+.sb-hdr.sky-day .sb-haze{opacity:1}
+.sb-sky::after{content:"";position:absolute;top:-20%;bottom:-20%;left:-40%;width:30%;opacity:0;pointer-events:none;background:linear-gradient(100deg,rgba(255,255,255,0),rgba(255,255,255,.10),rgba(255,255,255,0));transform:skewX(-18deg)}
+.sb-hdr.sky-day .sb-sky::after{animation:sbSweep 11s ease-in-out infinite}
+@keyframes sbSweep{0%,55%{left:-40%;opacity:0}60%{opacity:1}100%{left:130%;opacity:0}}
+@media (prefers-reduced-motion:reduce){.sb-sun::before,.sb-sky::after{animation:none!important}}
+
+
+/* SAR motion (ported from ops dashboards): rise, row slide */
+@keyframes smRise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes smRow{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:none}}
+.sm-rise{animation:smRise .55s cubic-bezier(.2,.8,.2,1) both;animation-delay:var(--sm-d,0ms)}
+.sm-row{animation:smRow .4s cubic-bezier(.2,.8,.2,1) both;animation-delay:var(--sm-d,0ms)}
+@media (prefers-reduced-motion:reduce){.sm-rise,.sm-row{animation:none!important}}
+</style>
 </head>
 <body>
 
@@ -684,6 +741,12 @@ var BRAND_A1 = '#6488D6';
 var _dropdownPanels = ''; // panels collected by topbar(), written to portal by render() // muted mid slate-blue — softer than a saturated primary blue
 var BRAND_A2 = '#2C4E82'; // lightened navy — was too dark before
 var SIDEBAR_BG = '#173E76'; // lightened sidebar navy — was #0D2B5E (too dark)
+
+// Sidebar sky follows the clock (same as the ops dashboards): dawn 5-7, day 7-17, dusk 17-18, night 18-5
+var SKY_HTML = "<!-- Sky: follows the time of day (sun, clouds, sunset glow, moon and stars) --><div class=\"sb-sky\" aria-hidden=\"true\"><div class=\"sb-tint\"></div><div class=\"sb-stars\"><i style=\"left:52%;top:8px;animation-delay:0.0s\"></i><i style=\"left:60%;top:20px;animation-delay:1.2s\"></i><i style=\"left:68%;top:6px;animation-delay:0.6s\"></i><i style=\"left:74%;top:26px;animation-delay:2.1s\"></i><i style=\"left:80%;top:12px;animation-delay:1.6s\"></i><i style=\"left:88%;top:22px;animation-delay:0.3s\"></i><i style=\"left:93%;top:6px;animation-delay:2.6s\"></i><i style=\"left:57%;top:32px;animation-delay:1.9s\"></i><i style=\"left:84%;top:34px;animation-delay:0.9s\"></i><i style=\"left:64%;top:40px;animation-delay:2.4s\"></i><i style=\"left:96%;top:30px;animation-delay:1.1s\"></i><i style=\"left:47%;top:18px;animation-delay:2.8s\"></i></div><div class=\"sb-sun\"></div><div class=\"sb-moon\"></div><svg width=\"0\" height=\"0\" style=\"position:absolute\"><defs><linearGradient id=\"cg\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#FFFFFF\"/><stop offset=\".65\" stop-color=\"#EAF2FC\"/><stop offset=\"1\" stop-color=\"#BFD3EC\"/></linearGradient></defs></svg><div class=\"sb-cloud c1\"><svg viewBox=\"0 0 64 26\"><path d=\"M10 24h44c4.4 0 8-3 8-7s-3.4-6.8-7.6-6.8c-.6-4.8-4.8-8.4-9.8-8.4-3.6 0-6.8 1.9-8.5 4.8-1.3-.8-2.8-1.2-4.4-1.2-4.6 0-8.4 3.5-8.8 8C8.6 13.5 4 15.4 4 19c0 2.8 2.7 5 6 5z\" fill=\"url(#cg)\"/></svg></div><div class=\"sb-cloud c2\"><svg viewBox=\"0 0 64 26\"><path d=\"M10 24h44c4.4 0 8-3 8-7s-3.4-6.8-7.6-6.8c-.6-4.8-4.8-8.4-9.8-8.4-3.6 0-6.8 1.9-8.5 4.8-1.3-.8-2.8-1.2-4.4-1.2-4.6 0-8.4 3.5-8.8 8C8.6 13.5 4 15.4 4 19c0 2.8 2.7 5 6 5z\" fill=\"url(#cg)\"/></svg></div><div class=\"sb-cloud c5\"><svg viewBox=\"0 0 64 26\"><path d=\"M10 24h44c4.4 0 8-3 8-7s-3.4-6.8-7.6-6.8c-.6-4.8-4.8-8.4-9.8-8.4-3.6 0-6.8 1.9-8.5 4.8-1.3-.8-2.8-1.2-4.4-1.2-4.6 0-8.4 3.5-8.8 8C8.6 13.5 4 15.4 4 19c0 2.8 2.7 5 6 5z\" fill=\"url(#cg)\"/></svg></div><div class=\"sb-cloud c6\"><svg viewBox=\"0 0 64 26\"><path d=\"M10 24h44c4.4 0 8-3 8-7s-3.4-6.8-7.6-6.8c-.6-4.8-4.8-8.4-9.8-8.4-3.6 0-6.8 1.9-8.5 4.8-1.3-.8-2.8-1.2-4.4-1.2-4.6 0-8.4 3.5-8.8 8C8.6 13.5 4 15.4 4 19c0 2.8 2.7 5 6 5z\" fill=\"url(#cg)\"/></svg></div><div class=\"sb-haze\"></div><div class=\"sb-cloud c3\"><svg viewBox=\"0 0 64 26\"><path d=\"M10 24h44c4.4 0 8-3 8-7s-3.4-6.8-7.6-6.8c-.6-4.8-4.8-8.4-9.8-8.4-3.6 0-6.8 1.9-8.5 4.8-1.3-.8-2.8-1.2-4.4-1.2-4.6 0-8.4 3.5-8.8 8C8.6 13.5 4 15.4 4 19c0 2.8 2.7 5 6 5z\" fill=\"url(#cg)\"/></svg></div></div>";
+function skyMode(){ var h = new Date().getHours(); return h >= 5 && h < 7 ? 'dawn' : h >= 7 && h < 17 ? 'day' : h === 17 ? 'dusk' : 'night'; }
+function updateSky(){ var el = document.getElementById('sbHeader'); if (!el) return; var m = skyMode(); ['dawn','day','dusk','night'].forEach(function(x){ el.classList.toggle('sky-'+x, x === m); }); el.title = {dawn:'Good morning',day:'Good day',dusk:'Good evening',night:'Good night'}[m]; }
+setInterval(updateSky, 5*60*1000);
 
 var months26 = ['Apr-25','May-25','Jun-25','Jul-25','Aug-25','Sep-25','Oct-25','Nov-25','Dec-25','Jan-26','Feb-26','Mar-26','Apr-26','May-26','Jun-26','Jul-26','Aug-26','Sep-26','Oct-26','Nov-26','Dec-26','Jan-27','Feb-27','Mar-27'];
 var repsRawOriginal = []; // unfiltered data straight from backend
@@ -2893,9 +2956,12 @@ function sidebar(){
   var ts = now.getHours().toString().padStart(2,'0')+':'+now.getMinutes().toString().padStart(2,'0')+':'+now.getSeconds().toString().padStart(2,'0');
 
   return '<aside id="sidebar-el" style="background:'+SIDEBAR_BG+';display:flex;flex-direction:column;height:100%;">'
-    +'<div style="padding:18px 18px 16px;border-bottom:1px solid rgba(255,255,255,0.08);min-width:240px;">'
+    +'<div id="sbHeader" class="sb-hdr sky-'+skyMode()+'" style="position:relative;overflow:hidden;padding:18px 18px 16px;border-bottom:1px solid rgba(255,255,255,0.08);min-width:240px;">'
+      +SKY_HTML
+      +'<div style="position:relative;z-index:1;">'
       +'<img src="'+SAR_LOGO_URI+'" alt="SAR" style="height:38px;width:auto;filter:brightness(0) invert(1);display:block;margin-bottom:8px;" />'
       +'<div style="font-size:10px;font-weight:600;color:rgba(255,255,255,0.45);letter-spacing:0.06em;text-transform:uppercase;" id="sidebar-subrole">'+(currentUser ? currentUser.name+' · '+(currentUser.role||'') : 'SAR_IN – Air')+'</div>'
+      +'</div>'
     +'</div>'
     +'<nav id="sidebar-nav" style="flex:1;overflow-y:auto;padding:10px;overscroll-behavior:contain;min-width:240px;">'
       +sidebarNav()
@@ -14473,6 +14539,36 @@ window.fpMatch = window.fpMatch || function(hay, q){
   ['mousedown', 'wheel', 'keydown'].forEach(function(ev){ document.addEventListener(ev, hide, true); });
   window.addEventListener('blur', hide);
 })();
+</script>
+<script id="sar-motion">
+/* SAR motion v1 (ported): KPI rise + count-up, table row slide. No-op when nothing matches; off with reduced motion. */
+(function(){try{
+ if(window.__sarMotion||matchMedia('(prefers-reduced-motion:reduce)').matches)return;window.__sarMotion=1;
+ var NUM=/^(\D*?)(-?\d[\d,]*(?:\.\d+)?)(.*)$/;
+ function idx(el){var i=0,s=el;while((s=s.previousElementSibling))i++;return Math.min(i,8)}
+ function seen(el){if(el.__smSeen)return false;el.__smSeen=1;return true}
+ function fmt(n,dec,indian,comma){var s=n.toFixed(dec);if(!comma)return s;var q=s.split('.');q[0]=indian?Number(q[0]).toLocaleString('en-IN'):q[0].replace(/\B(?=(\d{3})+(?!\d))/g,',');return q.join('.')}
+ function count(el){
+  if(el.children.length||el.__smBusy)return;var t=el.textContent.trim();if(!t||t.length>26)return;
+  var m=NUM.exec(t);if(!m)return;var n=parseFloat(m[2].replace(/,/g,''));if(!isFinite(n)||Math.abs(n)<100)return;
+  if(el.__smLast===t)return;el.__smLast=t;
+  var dec=(m[2].split('.')[1]||'').length,comma=m[2].indexOf(',')>-1,indian=/,\d{2},/.test(m[2]),t0=performance.now(),D=900;el.__smBusy=1;
+  var done=function(){if(el.__smBusy){el.textContent=t;el.__smBusy=0}};setTimeout(done,D+150);
+  (function f(now){if(!el.__smBusy)return;var p=Math.min(1,(now-t0)/D),v=n*(1-Math.pow(1-p,3));el.textContent=m[1]+fmt(v,dec,indian,comma)+m[3];
+   if(p<1)requestAnimationFrame(f);else done()})(t0);
+ }
+ function scan(root){
+  if(!root||!root.querySelectorAll)return;
+  if(root.matches&&root.parentNode&&root.parentNode.querySelectorAll)root=root.parentNode;
+  root.querySelectorAll('.kpi-card').forEach(function(c){if(c.offsetParent&&seen(c)){c.style.setProperty('--sm-d',idx(c)*70+'ms');c.classList.add('sm-rise')}
+    var v=c.lastElementChild;if(v&&c.offsetParent)count(v)});
+  root.querySelectorAll('tbody tr').forEach(function(r){if(r.offsetParent&&seen(r)){var i=idx(r);if(i<12){r.style.setProperty('--sm-d',i*45+'ms');r.classList.add('sm-row')}}});
+ }
+ var timer,pending=[];
+ function later(){clearTimeout(timer);timer=setTimeout(function(){var n=pending.slice();pending.length=0;n.forEach(scan);updateSky&&updateSky()},80)}
+ new MutationObserver(function(ms){ms.forEach(function(m){if(m.type==='childList')m.addedNodes.forEach(function(n){if(n.nodeType===1)pending.push(n)})});later()}).observe(document.body,{childList:true,subtree:true});
+ pending.push(document.body);later();
+}catch(e){}})();
 </script>
 </body>
 </html>
