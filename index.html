@@ -14570,7 +14570,7 @@ window.fpMatch = window.fpMatch || function(hay, q){
   if(el.__smLast===t)return;el.__smLast=t;
   var dec=(m[2].split('.')[1]||'').length,comma=m[2].indexOf(',')>-1,indian=/,\d{2},/.test(m[2]),t0=performance.now(),D=900;el.__smBusy=1;
   var done=function(){if(el.__smBusy){el.textContent=t;el.__smBusy=0}};setTimeout(done,D+150);
-  (function f(now){if(!el.__smBusy)return;var p=Math.min(1,(now-t0)/D),v=n*(1-Math.pow(1-p,3));el.textContent=m[1]+fmt(v,dec,indian,comma)+m[3];
+  (function f(now){if(!el.__smBusy)return;var p=Math.max(0,Math.min(1,(now-t0)/D)),v=n*(1-Math.pow(1-p,3));el.textContent=m[1]+fmt(v,dec,indian,comma)+m[3];
    if(p<1)requestAnimationFrame(f);else done()})(t0);
  }
  function scan(root){
