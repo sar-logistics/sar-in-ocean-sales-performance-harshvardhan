@@ -338,6 +338,17 @@ header .btnq[style*="background:#FFFFFF"]:hover{background-color:#E5EDF7!importa
 #sidebar-nav .sec-label{font-family:"Segoe UI",system-ui,sans-serif;position:relative;padding:14px 16px 6px 18px;font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#fff;margin-top:2px}
 #sidebar-nav{padding-top:0!important}
 #sidebar-nav>div>.sec-label:first-child{padding-top:7px}
+/* Header hover (as Ocean Finance Pendency): logo shine sweep + thin line draws under the title; logo or title plays both */
+.sb-logo-shine{position:relative;overflow:hidden;cursor:pointer;flex-shrink:0;display:flex;align-items:center;height:32px;transition:transform .35s cubic-bezier(.34,1.56,.64,1)}
+.sb-logo-shine::after{content:'';position:absolute;top:0;left:-150%;width:60%;height:100%;background:linear-gradient(115deg,transparent 0%,rgba(255,255,255,.55) 45%,rgba(255,255,255,.75) 50%,rgba(255,255,255,.55) 55%,transparent 100%);transform:skewX(-20deg);pointer-events:none;transition:left .7s cubic-bezier(.4,0,.2,1)}
+.sb-logo-img{transition:filter .3s ease}
+.sb-brand-fp{position:relative;display:inline-block;white-space:nowrap;cursor:pointer}
+.sb-brand-fp::after{content:"";position:absolute;left:0;bottom:-3px;height:2px;width:100%;background:#8FB6FF;border-radius:2px;transform:scaleX(0);transform-origin:left;transition:transform .35s cubic-bezier(.22,1,.36,1)}
+.sb-brandrow:has(.sb-logo-shine:hover,.sb-brand-name:hover) .sb-brand-fp::after{transform:scaleX(1)}
+.sb-brandrow:has(.sb-logo-shine:hover,.sb-brand-name:hover) .sb-logo-shine{transform:scale(1.06)}
+.sb-brandrow:has(.sb-logo-shine:hover,.sb-brand-name:hover) .sb-logo-shine::after{left:150%}
+.sb-brandrow:has(.sb-logo-shine:hover,.sb-brand-name:hover) .sb-logo-img{filter:brightness(0) invert(1) drop-shadow(0 0 6px rgba(255,255,255,.5))!important}
+@media (prefers-reduced-motion:reduce){.sb-brand-fp::after{transition:none}}
 #sidebar-nav .sec-label::after{content:'';position:absolute;left:18px;bottom:0;width:22px;height:2px;border-radius:2px;background:#3B82F6}
 #sidebar-nav a,#sys-section a{font-size:13px!important;font-weight:400!important;color:#D3E0F2!important;background:transparent!important;margin:2px 12px 2px 14px!important;padding:7px 6px 7px 8px!important;border-radius:8px!important}
 #sys-section a{margin:1px 6px!important;padding:6px 14px!important;font-size:12px!important;color:rgba(220,232,245,.75)!important}
@@ -3198,10 +3209,10 @@ function sidebar(){
       +'<img src="'+SB_BG+'" style="position:absolute;top:0;right:0;width:45%;height:100%;object-fit:cover;object-position:right center;opacity:.4;pointer-events:none;mix-blend-mode:screen;mask-image:linear-gradient(to left, black 40%, transparent 100%);-webkit-mask-image:linear-gradient(to left, black 40%, transparent 100%)" alt=""/>'
       +SKY_HTML
       +SEA_HTML
-      +'<div style="display:flex;align-items:center;gap:3px;position:relative;z-index:1">'
-        +'<img src="'+SAR_LOGO_URI+'" alt="SAR" style="height:32px;width:auto;filter:brightness(0) invert(1);display:block;flex-shrink:0;" />'
+      +'<div class="sb-brandrow" style="display:flex;align-items:center;gap:3px;position:relative;z-index:1">'
+        +'<div class="sb-logo-shine"><img class="sb-logo-img" src="'+SAR_LOGO_URI+'" alt="SAR" style="height:32px;width:auto;filter:brightness(0) invert(1);display:block;flex-shrink:0;" /></div>'
         +'<div style="width:1px;height:24px;background:rgba(255,255,255,.15);flex-shrink:0"></div>'
-        +'<div><div style="font-size:16px;font-weight:700;color:#F0F6FC;line-height:1.1">STSPL Ocean</div><div style="font-size:11.5px;color:rgba(181,212,244,.85);margin-top:-1px;line-height:1.1;font-weight:500">Sales Performance</div></div>'
+        +'<div><div style="font-size:16px;font-weight:700;color:#F0F6FC;line-height:1.1">STSPL Ocean</div><div style="font-size:11.5px;color:rgba(181,212,244,.85);margin-top:-1px;line-height:1.1;font-weight:500"><span class="sb-brand-fp sb-brand-name">Sales Performance</span></div></div>'
       +'</div>'
       +'<div style="height:12px;display:flex;align-items:center;justify-content:flex-end;position:relative;z-index:1;min-width:0;"><span id="sidebar-subrole" style="display:none;font-size:10px;font-weight:700;letter-spacing:.08em;color:rgba(181,212,244,.85);text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;">'+(currentUser ? currentUser.name+' · '+(currentUser.role||'') : '')+'</span></div>'
     +'</div>'
