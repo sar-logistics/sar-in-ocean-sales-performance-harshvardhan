@@ -498,7 +498,7 @@ async function _getRLSReps(db, currentUser) {
   return selfSet;
 }
 
-const DEPLOY_TS = "2026-10-21T-ocean-v203-job-dedup-in-totals";
+const DEPLOY_TS = "2026-12-14T-ocean-v204-display-name-target";
 let salesCache = null;
 let salesCacheTime = 0;
 let salesCacheDeployTs = null;
@@ -1241,10 +1241,31 @@ async function computeSalesAggregate(db) {
     Object.values(branchMonthData).some(d => d[m])
   );
 
+  // Several mapping rows can share one Display Name + Zone (e.g. "Priyanka Singh" + "Nomination Sales" rows).
+  // repMeta takes whichever row the first job hit, which can be a zero-target row, so the merged rep lost its
+  // target. Pick the best (highest monthly target) mapping row for each Display Name + Zone instead (14-Dec-2026).
+  const _bestTgtMeta = {};
+  for (const _fyB of ["FY26", "FY27"]) {
+    for (const _eB of Object.values(repLookupByFY[_fyB] || {})) {
+      if (!_eB || !_eB.displayName) continue;
+      const _kB = _eB.displayName + "||" + _eB.zone;
+      const _cur = _bestTgtMeta[_kB];
+      if (!_cur || (_eB.monthlyTarget || 0) > (_cur.monthlyTarget || 0)) _bestTgtMeta[_kB] = _eB;
+    }
+  }
+
   const repsRaw = [];
   for (const [repKey, monthData] of Object.entries(repMonthData)) {
-    const meta = repMeta[repKey];
+    let meta = repMeta[repKey];
     if (!meta) continue; // skip reps in job data but missing from mapping sheet
+    const _bt = _bestTgtMeta[repKey];
+    if (_bt && (_bt.monthlyTarget || 0) > (meta.monthlyTarget || 0)) {
+      meta = Object.assign({}, meta, {
+        monthlyTarget: _bt.monthlyTarget, weeklyTarget: _bt.weeklyTarget, yearlyTarget: _bt.yearlyTarget, dailyTarget: _bt.dailyTarget,
+        monthlyTargetUSD: _bt.monthlyTargetUSD, weeklyTargetUSD: _bt.weeklyTargetUSD, yearlyTargetUSD: _bt.yearlyTargetUSD, dailyTargetUSD: _bt.dailyTargetUSD,
+        joinDate: _bt.joinDate, exitDate: _bt.exitDate,
+      });
+    }
 
     const gp      = activeMonths.map(m => monthData[m]?.gp      || 0);
     const gpProv  = activeMonths.map(m => monthData[m]?.gpProv  || 0);
