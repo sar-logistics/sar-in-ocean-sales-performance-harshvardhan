@@ -498,7 +498,7 @@ async function _getRLSReps(db, currentUser) {
   return selfSet;
 }
 
-const DEPLOY_TS = "2026-12-14T-ocean-v204-display-name-target";
+const DEPLOY_TS = "2026-12-14T-ocean-v205-display-name-target";
 let salesCache = null;
 let salesCacheTime = 0;
 let salesCacheDeployTs = null;
@@ -913,6 +913,9 @@ async function computeSalesAggregate(db) {
   // Sort oldest→newest so newest rows overwrite old ones for the same rep+FY
   mappingRows.sort((a,b) => new Date(a._insertedAt||0) - new Date(b._insertedAt||0));
   const repLookupByFY = { FY26: {}, FY27: {} };
+  // Best (highest monthly target) mapping row per Display Name + Zone, remembered while reading the sheet, because
+  // rows that share a Display Name overwrite each other in repLookupByFY below (14-Dec-2026).
+  const _bestTgtMeta = {};
   for (const row of mappingRows) {
     const key = normalizeName(row["Sales Rep Name"]);
     const displayKey = normalizeName(row["Display Name"] || "");
@@ -961,6 +964,8 @@ async function computeSalesAggregate(db) {
       email:         String(row["Email ID"] || "").toLowerCase().trim(),
     };
     repLookupByFY[fy][key] = entry;
+    { const _kB = entry.displayName + "||" + entry.zone; const _cB = _bestTgtMeta[_kB];
+      if (!_cB || (entry.monthlyTarget || 0) > (_cB.monthlyTarget || 0)) _bestTgtMeta[_kB] = entry; }
     // Also index by Display Name if different — handles jobs where Sales Person = display name
     if (displayKey && displayKey !== key) {
       repLookupByFY[fy][displayKey] = entry;
@@ -1240,19 +1245,6 @@ async function computeSalesAggregate(db) {
     Object.values(repMonthData).some(d => d[m]) ||
     Object.values(branchMonthData).some(d => d[m])
   );
-
-  // Several mapping rows can share one Display Name + Zone (e.g. "Priyanka Singh" + "Nomination Sales" rows).
-  // repMeta takes whichever row the first job hit, which can be a zero-target row, so the merged rep lost its
-  // target. Pick the best (highest monthly target) mapping row for each Display Name + Zone instead (14-Dec-2026).
-  const _bestTgtMeta = {};
-  for (const _fyB of ["FY26", "FY27"]) {
-    for (const _eB of Object.values(repLookupByFY[_fyB] || {})) {
-      if (!_eB || !_eB.displayName) continue;
-      const _kB = _eB.displayName + "||" + _eB.zone;
-      const _cur = _bestTgtMeta[_kB];
-      if (!_cur || (_eB.monthlyTarget || 0) > (_cur.monthlyTarget || 0)) _bestTgtMeta[_kB] = _eB;
-    }
-  }
 
   const repsRaw = [];
   for (const [repKey, monthData] of Object.entries(repMonthData)) {
