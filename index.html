@@ -320,8 +320,7 @@ function crmBase(){
 #main-slot tbody tr td{transition:background-color .2s,box-shadow .2s}
 #main-slot tbody tr:hover td{background-color:#EEF4FF!important}
 #main-slot td[data-act]{cursor:pointer}
-#main-slot td[data-act]:hover,#main-slot td.heat:hover{box-shadow:inset 0 0 0 2px rgba(37,99,235,.35)}
-#main-slot td.heat{position:relative}
+#main-slot td[data-act]:hover{box-shadow:inset 0 0 0 2px rgba(37,99,235,.35)}
 .tbl-wrap.scrolled thead th,#main-slot thead th{transition:box-shadow .2s}
 header .btnq[style*="background:#FFFFFF"]:hover{background-color:#E5EDF7!important}
 
@@ -14777,19 +14776,7 @@ window.fpMatch = window.fpMatch || function(hay, q){
  }
  function syncHeader(){var h=document.getElementById('sbHeader');if(!h||h.__synced)return;h.__synced=1;
   var t=document.timeline.currentTime;try{h.getAnimations({subtree:true}).forEach(function(a){try{a.currentTime=t}catch(e){}})}catch(e){}}
- function parseHeat(t){var m=String(t||'').replace(/[$\u20b9,\s]/g,'').match(/^-?(\d+(?:\.\d+)?)(Bn|Mn|Cr|L|k|K)?$/);if(!m)return 0;var u=(m[2]||'').toLowerCase();return parseFloat(m[1])*(u==='bn'?1e9:u==='mn'?1e6:u==='cr'?1e7:u==='l'?1e5:u==='k'?1e3:1)}
- function heatRows(){
-  if(!window.state||state.page!=='sales')return;
-  document.querySelectorAll('#main-slot tbody tr').forEach(function(tr){
-   if(tr.__heat)return;var tds=[].slice.call(tr.children),li=-1;
-   for(var i=0;i<tds.length;i++){var t=tds[i].textContent.replace(/[\u25b6\u25bc\u25ba\s]+/g,' ').trim();if(/^(Shipments|Revenue|GP)$/.test(t)){li=i;break}}
-   if(li<0)return;tr.__heat=1;var vals=[];
-   for(var j=li+2;j<tds.length;j++)vals.push([tds[j],parseHeat(tds[j].textContent)]);
-   var max=1;vals.forEach(function(v){if(v[1]>max)max=v[1]});
-   vals.forEach(function(v){if(v[1]>0){v[0].classList.add('heat');v[0].style.backgroundColor='rgba(37,99,235,'+(0.03+0.17*Math.sqrt(v[1]/max)).toFixed(3)+')'}});
-  });
- }
- new MutationObserver(function(){pageSlide();glide();syncHeader();heatRows()}).observe(document.body,{childList:true,subtree:true});
+ new MutationObserver(function(){pageSlide();glide();syncHeader()}).observe(document.body,{childList:true,subtree:true});
  window.addEventListener('resize',function(){setTimeout(glide,50)});
  document.addEventListener('pointerdown',function(e){
   var host=e.target.closest&&e.target.closest('button,#sidebar-nav a[data-act],.btnq,[role=button]');
