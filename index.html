@@ -1535,6 +1535,7 @@ function fetchLobDataIfNeeded(callback){
           if (ld) r.lobData = ld;
         });
         _lobDataFetched = true;
+        try { clearLobCaches(); } catch(e) {}   // figures cached before the full LOB data arrived (e.g. 20,397 vs 20,665 shipments) must not survive it
         // Save Air-only lobData to localStorage
         try {
           var lobStore = {};
