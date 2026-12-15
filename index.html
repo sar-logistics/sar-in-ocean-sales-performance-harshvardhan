@@ -13815,7 +13815,7 @@ document.addEventListener('click', function(ev){
   else if(act==='filterLobAll'){
     ev.stopPropagation();
     if (lobAllTicked(lobChecklistKeys())) { state.filterLobNone = true; paintLobTicks(); }
-    else { state.filterLobNone = false; state.filterLobs = []; paintLobTicks(); scheduleLobApply(); }
+    else { state.filterLobNone = false; state.filterLobs = lobChecklistKeys(); /* explicit full list: [] would drop General */ paintLobTicks(); scheduleLobApply(); }
   }
   else if(act==='filterRepAll'){ ev.stopPropagation(); state.filterReps=[]; render(); requestAnimationFrame(positionAllDrops); }
   else if(act==='toggleFilterLob'){
@@ -13883,7 +13883,7 @@ document.addEventListener('click', function(ev){
   else if(act==='filterResetAll'){
     ev.stopPropagation();
     state.filterLobNone=false; if(_lobApplyTimer){clearTimeout(_lobApplyTimer);_lobApplyTimer=null;}
-    state.filterLobs=[]; state.filterReps=[]; state.filterZones=[]; state.filterGl=AR_DEFAULT_GL.slice(); state.arLobs=[]; state.arTypes=[];
+    state.filterLobs=['SEA EXPORT','SEA IMPORT','ISOTANK EXPORT','ISOTANK IMPORT','AIR EXPORT','AIR IMPORT','GENERAL']; /* default 7 LOBs incl. General - [] would silently drop General */ state.filterReps=[]; state.filterZones=[]; state.filterGl=AR_DEFAULT_GL.slice(); state.arLobs=[]; state.arTypes=[];
     // Same reasoning as filterZoneAll above — do not strip a Regional
     // Managers actual RLS scope, only reset manual choices for other roles.
     var _raRole = currentUser ? (currentUser.role||'').toLowerCase().trim() : '';
