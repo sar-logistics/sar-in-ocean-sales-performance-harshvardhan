@@ -349,6 +349,24 @@ header .btnq[style*="background:#FFFFFF"]:hover{background-color:#E5EDF7!importa
 .sb-brandrow:has(.sb-logo-shine:hover,.sb-brand-name:hover) .sb-logo-shine::after{left:150%}
 .sb-brandrow:has(.sb-logo-shine:hover,.sb-brand-name:hover) .sb-logo-img{filter:brightness(0) invert(1) drop-shadow(0 0 6px rgba(255,255,255,.5))!important}
 @media (prefers-reduced-motion:reduce){.sb-brand-fp::after{transition:none}}
+/* ops-style month calendar popup (16-Dec-2026) */
+.mp-cal{width:268px;box-sizing:border-box;padding:14px 14px 12px;font-family:inherit}
+.mp-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.mp-yr{font-size:13px;font-weight:800;color:#0D2B5E;letter-spacing:.01em}
+.mp-nav{width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#1D5FCC;cursor:pointer;transition:background .12s}
+.mp-nav:hover{background:#EEF3FB}
+.mp-nav.off{opacity:.3;pointer-events:none}
+.mp-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.mp-cell{position:relative;padding:10px 4px;text-align:center;border-radius:9px;cursor:pointer;font-size:12px;font-weight:600;color:#4B5C68;border:1px solid transparent;transition:background .12s,color .12s,border-color .12s,transform .12s}
+.mp-cell:hover{background:#EEF3FB;color:#0D2B5E}
+.mp-cell:active{transform:scale(.96)}
+.mp-cell.sel{background:#3B82F6;color:#fff;border-color:#3B82F6;font-weight:700}
+.mp-cell.now:not(.sel){border-color:#B7C8EA;color:#1D5FCC}
+.mp-cell.off{opacity:.3;pointer-events:none}
+.mp-dot{position:absolute;left:50%;bottom:3px;width:5px;height:5px;border-radius:50%;transform:translateX(-50%)}
+.mp-foot{margin-top:12px}
+.mp-today{font-size:11px;font-weight:700;color:#1D5FCC;cursor:pointer}
+.mp-today:hover{text-decoration:underline}
 #sidebar-nav .sec-label::after{content:'';position:absolute;left:18px;bottom:0;width:22px;height:2px;border-radius:2px;background:#3B82F6}
 #sidebar-nav a,#sys-section a{font-size:13px!important;font-weight:400!important;color:#D3E0F2!important;background:transparent!important;margin:2px 12px 2px 14px!important;padding:7px 6px 7px 8px!important;border-radius:8px!important}
 #sys-section a{margin:1px 6px!important;padding:6px 14px!important;font-size:12px!important;color:rgba(220,232,245,.75)!important}
@@ -3377,19 +3395,7 @@ function topbar(){
               +'<span style="pointer-events:none;">'+wCurrent+'</span>'
               +'<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#9AAFC8" stroke-width="2.4" stroke-linecap="round" style="flex-shrink:0;pointer-events:none;transition:transform 0.2s;'+(wOpen?'transform:rotate(180deg);':'')+'"><path d="M6 9l6 6 6-6"/></svg>'
             +'</div>'
-            +(wOpen
-              ? '<div id="weekly-drop" style="position:fixed;background:#FFFFFF;border-radius:12px;box-shadow:0 8px 32px rgba(13,43,94,0.18),0 0 0 1px rgba(13,43,94,0.07);z-index:9999;min-width:150px;max-height:280px;overflow-y:auto;overscroll-behavior:contain;padding:4px;">'
-                +months26.map(function(m){
-                  var active=m===wCurrent;
-                  var idx=months26.indexOf(m);
-                  var hasData=hasDataForIndices([idx]);
-                  return '<div data-act="setWeeklyMonth" data-val="'+m+'" style="padding:9px 12px;border-radius:8px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;">'
-                    +'<div style="font-size:12px;font-weight:'+(active?'700':'600')+';color:'+(active?'#1D5FCC':'#0D2B5E')+';pointer-events:none;">'+m+'</div>'
-                    +'<span style="width:6px;height:6px;border-radius:50%;background:'+(hasData?'#22C574':'#E2E8F0')+';flex-shrink:0;pointer-events:none;"></span>'
-                  +'</div>';
-                }).join('')
-              +'</div>'
-              :'')
+            +(wOpen ? _mpCal('setWeeklyMonth', wCurrent, 'weekly-drop', true) : '')
           +'</div>';
         }
 
@@ -3421,11 +3427,7 @@ function topbar(){
         if ((state.page==='sales' || state.page==='customers' || state.page==='agents' || state.page==='tradelane' || state.page==='op' || state.page==='finance' || state.page==='incentive') && v === 'Monthly') {
           var fOpen = state.fromDropOpen, tOpen = state.toDropOpen;
           function custMonthPill(act, toggleAct, val, dropId, isOpen){
-            var opts = months26.map(function(m){
-              var isActive = m===val;
-              return '<div data-act="'+act+'" data-val="'+m+'" style="padding:8px 12px;border-radius:8px;cursor:pointer;font-size:12px;font-weight:'+(isActive?'700':'500')+';color:'+(isActive?'#1D5FCC':'#0D2B5E')+';background:'+(isActive?'#EEF4FF':'transparent')+';">'+m+'</div>';
-            }).join('');
-            var drop = isOpen ? '<div id="'+dropId+'" style="position:fixed;background:#FFFFFF;border-radius:12px;box-shadow:0 8px 32px rgba(13,43,94,0.18),0 0 0 1px rgba(13,43,94,0.07);z-index:9999;max-height:240px;overflow-y:auto;padding:4px;min-width:110px;">'+opts+'</div>' : '';
+            var drop = isOpen ? _mpCal(act, val, dropId, false) : '';
             return '<div style="position:relative;display:inline-block;flex-shrink:0;">'
               +'<div data-act="'+toggleAct+'" style="display:flex;align-items:center;gap:6px;background:#FFFFFF;border-radius:999px;padding:8px 14px;font-size:12px;font-weight:700;color:#0D2B5E;cursor:pointer;user-select:none;white-space:nowrap;border:'+pillBorder+';box-shadow:'+ps+';'+(isOpen?'box-shadow:0 0 0 2px #1D5FCC40,'+ps+';':'')+'">'
                 +calIcon+'<span style="pointer-events:none;">'+val+'</span>'
@@ -11758,7 +11760,7 @@ function stateHash(){
 function topbarHash(){
   return state.reportView+'|'+state.dateFrom+'|'+state.dateTo+'|'+state.weeklyMonth+'|'+
     state.currency+'|'+state.rate+'|'+state.yearType+'|'+
-    state.viewDropOpen+'|'+state.fromDropOpen+'|'+state.toDropOpen+'|'+
+    state.viewDropOpen+'|'+state.fromDropOpen+'|'+state.toDropOpen+'|'+JSON.stringify(state.mpYear||{})+'|'+
     state.weeklyDropOpen+'|'+state.quarterDropOpen+'|'+state.qyrDropOpen+'|'+state.yearTypeDropOpen+'|'+
     state.filtersOpen+'|'+state.filterLobDropOpen+'|'+state.filterRepDropOpen+'|'+state.filterZoneDropOpen+'|'+
     state.rateEditing+'|'+JSON.stringify(state.filterLobs)+'|'+JSON.stringify(state.filterReps)+'|'+JSON.stringify(state.filterZones||[])+'|'+
@@ -13554,10 +13556,18 @@ document.addEventListener('click', function(ev){
     else if(state.page==='tradelane'){ _insightDrillCache={}; _tradelanePivotCache={}; _debouncedTradelaneFetch(); }
     else { render(); }
   }
-  else if(act==='toggleFromDrop'){ ev.stopPropagation(); state.fromDropOpen=!state.fromDropOpen; state.toDropOpen=false; state.weeklyDropOpen=false; render(); requestAnimationFrame(positionAllDrops); }
-  else if(act==='toggleToDrop'){ ev.stopPropagation(); state.toDropOpen=!state.toDropOpen; state.fromDropOpen=false; state.weeklyDropOpen=false; render(); requestAnimationFrame(positionAllDrops); }
+  else if(act==='mpYear'){
+    ev.stopPropagation();
+    var _mp = (el.getAttribute('data-val')||'').split('|'); // dropId | direction | currently picked month
+    state.mpYear = state.mpYear || {};
+    var _base = state.mpYear[_mp[0]] || (2000 + (+String(_mp[2]).split('-')[1]));
+    state.mpYear[_mp[0]] = _base + (+_mp[1]);
+    render(); requestAnimationFrame(positionAllDrops);
+  }
+  else if(act==='toggleFromDrop'){ ev.stopPropagation(); state.mpYear={}; state.fromDropOpen=!state.fromDropOpen; state.toDropOpen=false; state.weeklyDropOpen=false; render(); requestAnimationFrame(positionAllDrops); }
+  else if(act==='toggleToDrop'){ ev.stopPropagation(); state.mpYear={}; state.toDropOpen=!state.toDropOpen; state.fromDropOpen=false; state.weeklyDropOpen=false; render(); requestAnimationFrame(positionAllDrops); }
   else if(act==='setWeeklyMonth'){ ev.stopPropagation(); state.weeklyMonth=el.getAttribute('data-val'); state.weeklyDropOpen=false; if(state.page==='tradelane'){ _tradelanePivotCache={}; fetchTradelaneData(function(){render();},false); } else render(); }
-  else if(act==='toggleWeeklyDrop'){ ev.stopPropagation(); state.weeklyDropOpen=!state.weeklyDropOpen; state.fromDropOpen=false; state.toDropOpen=false; render(); requestAnimationFrame(positionAllDrops); }
+  else if(act==='toggleWeeklyDrop'){ ev.stopPropagation(); state.mpYear={}; state.weeklyDropOpen=!state.weeklyDropOpen; state.fromDropOpen=false; state.toDropOpen=false; render(); requestAnimationFrame(positionAllDrops); }
   else if(act==='setCustomerLob'){ ev.stopPropagation(); state.customerLob=el.getAttribute('data-val'); state.custOpenFilter=null; state.custNameSearch=''; state.custRepSearch=''; state.custNameFilter=[]; state.custRepFilter=[]; _customerPivotCache={}; render(); }
   
   else if(act==='agentToggleFilter'){
@@ -14387,6 +14397,31 @@ function scheduleLobApply(){
   }, 300);
 }
 
+// Month picker popup, ops style (16-Dec-2026): ‹ year › header, 3x4 month grid, "This month" link. Months without data are greyed out.
+function _mpCal(act, val, dropId, withDots, extraStyle){
+  var MN = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  var avail = {}; months26.forEach(function(m){ avail[m] = months26.indexOf(m); });
+  var yrs = months26.map(function(m){ return 2000 + (+m.split('-')[1]); });
+  var minY = Math.min.apply(null, yrs), maxY = Math.max.apply(null, yrs);
+  state.mpYear = state.mpYear || {};
+  var yr = state.mpYear[dropId] || (2000 + (+String(val).split('-')[1]));
+  if (yr < minY) yr = minY; if (yr > maxY) yr = maxY;
+  var now = new Date(), nowLbl = MN[now.getMonth()] + '-' + String(now.getFullYear()).slice(2);
+  var cells = MN.map(function(mn){
+    var lbl = mn + '-' + String(yr).slice(2), has = avail[lbl] !== undefined;
+    var dot = '';
+    if (withDots && has) { var d = hasDataForIndices([avail[lbl]]); dot = '<span class="mp-dot" style="background:'+(d?'#22C574':'#E2E8F0')+';"></span>'; }
+    return '<div class="mp-cell'+(lbl===val?' sel':'')+(lbl===nowLbl?' now':'')+(has?'':' off')+'" data-act="'+act+'" data-val="'+lbl+'">'+mn+dot+'</div>';
+  }).join('');
+  var arrow = function(dir, off){
+    return '<div class="mp-nav'+(off?' off':'')+'" data-act="mpYear" data-val="'+dropId+'|'+dir+'|'+val+'"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;"><path d="'+(dir<0?'M15 6l-6 6 6 6':'M9 6l6 6-6 6')+'"/></svg></div>';
+  };
+  return '<div id="'+dropId+'" class="mp-cal" style="position:fixed;background:#FFFFFF;border-radius:14px;box-shadow:0 12px 36px rgba(13,43,94,0.2),0 0 0 1px rgba(13,43,94,0.07);z-index:9999;'+(extraStyle||'')+'">'
+    +'<div class="mp-hd">'+arrow(-1, yr<=minY)+'<div class="mp-yr">'+yr+'</div>'+arrow(1, yr>=maxY)+'</div>'
+    +'<div class="mp-grid">'+cells+'</div>'
+    +(avail[nowLbl] !== undefined ? '<div class="mp-foot"><span class="mp-today" data-act="'+act+'" data-val="'+nowLbl+'">This month</span></div>' : '')
+  +'</div>';
+}
 function positionAllDrops(_retryCount){
   _retryCount = _retryCount || 0;
   var pairs = [
