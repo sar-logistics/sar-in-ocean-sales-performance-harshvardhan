@@ -349,6 +349,16 @@ header .btnq[style*="background:#FFFFFF"]:hover{background-color:#E5EDF7!importa
 .sb-brandrow:has(.sb-logo-shine:hover,.sb-brand-name:hover) .sb-logo-shine::after{left:150%}
 .sb-brandrow:has(.sb-logo-shine:hover,.sb-brand-name:hover) .sb-logo-img{filter:brightness(0) invert(1) drop-shadow(0 0 6px rgba(255,255,255,.5))!important}
 @media (prefers-reduced-motion:reduce){.sb-brand-fp::after{transition:none}}
+/* ops-style filter panel (16-Dec-2026) */
+.fl-head{display:flex;align-items:center;justify-content:space-between;border:1px solid #B9C9DC;border-radius:20px;padding:9px 14px;background:#F1F5F9;color:#0D2B5E;cursor:pointer;user-select:none;transition:background .15s,transform .1s}
+.fl-head:hover{background:#E5EDF7}
+.fl-head:active{transform:scale(.98)}
+.fl-head.open{border-radius:16px 16px 0 0;background:#E5EDF7}
+.fl-list{border:1px solid #B9C9DC;border-top:none;border-radius:0 0 12px 12px;padding:8px 0 6px;background:#fff;animation:flOpen .22s ease-out;transform-origin:top}
+.fl-list .filter-check-row{transition:background .1s}
+.fl-list .filter-check-row:hover{background:#f1f5f9}
+.fl-list>div:first-child:not(.filter-check-row):not([id]){margin:0 10px 6px}
+@keyframes flOpen{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
 /* ops-style month calendar popup (16-Dec-2026) */
 .mp-cal{width:268px;box-sizing:border-box;padding:14px 14px 12px;font-family:inherit}
 .mp-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
@@ -3498,18 +3508,18 @@ function topbar(){
           ).sort(function(a,b){ return a[0].localeCompare(b[0]); });
 
           function checkRow(label, checked, act, val, searchText){
-            return '<div data-act="'+act+'" data-val="'+esc(val)+'" data-search="'+esc((searchText||label).toLowerCase())+'" class="filter-check-row" style="display:flex;align-items:center;gap:9px;padding:7px 10px;cursor:pointer;border-radius:7px;transition:background 0.1s;" onmouseenter="this.style.background=\'#F4F7FC\'" onmouseleave="this.style.background=\'transparent\'">'
-              +'<div style="width:16px;height:16px;border-radius:4px;border:1.5px solid '+(checked?BRAND_A1:'#C5D0E0')+';background:'+(checked?BRAND_A1:'#FFFFFF')+';display:flex;align-items:center;justify-content:center;flex-shrink:0;">'
+            return '<div data-act="'+act+'" data-val="'+esc(val)+'" data-search="'+esc((searchText||label).toLowerCase())+'" class="filter-check-row" style="display:flex;align-items:center;gap:9px;padding:6px 12px;cursor:pointer;">'
+              +'<div style="width:14px;height:14px;border-radius:3px;border:1.5px solid '+(checked?'#3B82F6':'#B9C9DC')+';background:'+(checked?'#3B82F6':'#FFFFFF')+';display:flex;align-items:center;justify-content:center;flex-shrink:0;">'
                 +(checked ? '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>' : '')
               +'</div>'
-              +'<span style="font-size:12.5px;color:#374151;font-weight:'+(checked?'600':'500')+';">'+esc(label)+'</span>'
+              +'<span style="font-size:12.5px;color:#16232E;font-weight:'+(checked?'600':'400')+';">'+esc(label)+'</span>'
             +'</div>';
           }
 
           function sectionHeader(label, count, isOpen, toggleAct){
-            return '<div data-act="'+toggleAct+'" style="display:flex;align-items:center;justify-content:space-between;background:#F4F7FA;border:1.5px solid #E3E9F2;border-radius:9px;padding:10px 12px;cursor:pointer;">'
-              +'<span style="font-size:12.5px;font-weight:600;color:#0D2B5E;">'+(count===0?'All '+label:count+' '+label+' selected')+'</span>'
-              +'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#5B6678" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" style="transition:transform 0.2s;transform:rotate('+(isOpen?'180':'0')+'deg);"><polyline points="6 9 12 15 18 9"/></svg>'
+            return '<div class="fl-head'+(isOpen?' open':'')+'" data-act="'+toggleAct+'">'
+              +'<span style="font-size:12.5px;font-weight:600;color:inherit;pointer-events:none;">'+(count===0?'All '+label:count+' '+label+' selected')+'</span>'
+              +'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8b98a3" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;transition:transform 0.2s;transform:rotate('+(isOpen?'180':'0')+'deg);"><polyline points="6 9 12 15 18 9"/></svg>'
             +'</div>';
           }
 
@@ -3517,7 +3527,7 @@ function topbar(){
           // 'input' listener can filter rows via direct DOM show/hide — never re-renders
           // the whole panel on keystroke, which would otherwise steal focus/cursor position.
           function searchBox(id, placeholder){
-            return '<div style="display:flex;align-items:center;gap:7px;background:#FFFFFF;border:1.5px solid #E3E9F2;border-radius:7px;padding:7px 10px;margin-bottom:6px;">'
+            return '<div style="display:flex;align-items:center;gap:7px;background:#F1F5F9;border:1px solid #dde6ec;border-radius:20px;padding:6px 12px;margin-bottom:6px;">'
               +'<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#9AAFC8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>'
               +'<input type="text" id="'+id+'" placeholder="'+placeholder+'" autocomplete="off" oninput="filterChecklist(this)" '
                 +'style="border:none;outline:none;font-size:12.5px;color:#374151;flex:1;min-width:0;background:transparent;" />'
@@ -3536,7 +3546,7 @@ function topbar(){
           var _isInsightPage = ['customers','agents','tradelane'].indexOf(state.page) >= 0;
 
           var lobSection = _isInsightPage ? '' : sectionHeader('LOBs', state.filterLobs.length, lobOpen, 'toggleFilterLobDrop').replace('>All LOBs<', state.filterLobNone ? '>No LOBs selected<' : '>All LOBs<')
-            + (lobOpen ? '<div style="border:1.5px solid #E3E9F2;border-top:none;border-radius:0 0 9px 9px;margin-top:-2px;padding:6px;">'
+            + (lobOpen ? '<div class="fl-list">'
                 + searchBox('lob-search-input', 'Search LOBs…')
                 + '<div id="lob-checklist" style="max-height:180px;overflow-y:auto;">'
                   + checkRow('All LOBs', lobAllTicked(LOB_KEYS), 'filterLobAll', '')
@@ -3547,7 +3557,7 @@ function topbar(){
 
           var _isSalesRepF = (currentUser && (currentUser.role||'').toLowerCase().trim()==='sales rep'); // Sales Rep: LOB filter only
           var repSection = _isSalesRepF ? '' : sectionHeader('Reps', state.filterReps.length, repOpen, 'toggleFilterRepDrop')
-            + (repOpen ? '<div style="border:1.5px solid #E3E9F2;border-top:none;border-radius:0 0 9px 9px;margin-top:-2px;padding:6px;">'
+            + (repOpen ? '<div class="fl-list">'
                 + searchBox('rep-search-input', 'Search reps…')
                 + '<div id="rep-checklist" style="max-height:180px;overflow-y:auto;">'
                   + checkRow('All Reps', state.filterReps.length===0, 'filterRepAll', '')
@@ -3600,7 +3610,7 @@ var _frPanel = state.filterRegions || [];
 // specific person on their own team).
 var _isZonalMgr = currentUser && (currentUser.role||'').toLowerCase().trim()==='zonal manager';
 var regionSection = sectionHeader('Regions', _frPanel.length, regionOpen, 'toggleFilterRegionDrop')
-+ (regionOpen ? '<div style="border:1.5px solid #E3E9F2;border-top:none;border-radius:0 0 9px 9px;margin-top:-2px;padding:6px;">'
++ (regionOpen ? '<div class="fl-list">'
   + _allRegions.map(function(reg){
     var active = _frPanel.indexOf(reg) > -1;
     return '<button data-act="toggleFilterRegion" data-val="'+esc(reg)+'" style="display:inline-block;margin:2px;padding:3px 10px;border-radius:20px;border:1.5px solid '+(active?'#0D7C6B':'#D1D9E6')+';background:'+(active?'#0D7C6B':'#F8FAFC')+';color:'+(active?'#FFFFFF':'#374151')+';font-size:11px;font-weight:600;cursor:pointer;">'+esc(reg)+'</button>';
@@ -3608,7 +3618,7 @@ var regionSection = sectionHeader('Regions', _frPanel.length, regionOpen, 'toggl
   + '</div>' : '');
 
 var zoneSection = sectionHeader('Zones', (state.filterZones||[]).length, zoneOpen, 'toggleFilterZoneDrop')
-            + (zoneOpen ? '<div style="border:1.5px solid #E3E9F2;border-top:none;border-radius:0 0 9px 9px;margin-top:-2px;padding:6px;">'                + '<div id="zone-checklist" style="max-height:180px;overflow-y:auto;">'                  + checkRow('All Zones', (state.filterZones||[]).length===0, 'filterZoneAll', '')                  + allZoneNames.map(function(z){ return checkRow(z, (state.filterZones||[]).indexOf(z)>-1, 'toggleFilterZone', z); }).join('')                + '</div>'              + '</div>' : '');
+            + (zoneOpen ? '<div class="fl-list">'                + '<div id="zone-checklist" style="max-height:180px;overflow-y:auto;">'                  + checkRow('All Zones', (state.filterZones||[]).length===0, 'filterZoneAll', '')                  + allZoneNames.map(function(z){ return checkRow(z, (state.filterZones||[]).indexOf(z)>-1, 'toggleFilterZone', z); }).join('')                + '</div>'              + '</div>' : '');
 
           _dropdownPanels += '<div id="filters-drop" data-stop="1" style="position:fixed;background:#FFFFFF;border-radius:14px;box-shadow:0 12px 36px rgba(13,43,94,0.2),0 0 0 1px rgba(13,43,94,0.07);z-index:9999;width:280px;padding:16px;pointer-events:auto;">'            +'<div style="font-size:10px;font-weight:800;letter-spacing:0.08em;color:#97A1B2;text-transform:uppercase;margin-bottom:12px;">Filters</div>'            +'<div style="display:flex;flex-direction:column;gap:8px;">'+lobSection+((_isZonalMgr||_isSalesRepF)?'':regionSection)+((_isZonalMgr||_isSalesRepF)?'':zoneSection)+repSection+'</div>'            +'<div style="height:1px;background:#EEF2F8;margin:14px 0 12px;"></div>'            +'<div style="display:flex;align-items:center;justify-content:space-between;">'              +'<button data-act="filterResetAll" style="background:none;border:none;color:#94A3B8;font-size:12px;font-weight:600;cursor:pointer;padding:6px 4px;">Reset all</button>'              +'<button data-act="toggleFiltersDrop" style="background:linear-gradient(135deg,'+BRAND_A1+','+BRAND_A2+');border:none;border-radius:999px;color:#fff;font-size:12px;font-weight:700;padding:8px 20px;cursor:pointer;">Done</button>'            +'</div>'          +'</div>';
           return btnHtml;
