@@ -354,7 +354,8 @@ header .btnq[style*="background:#FFFFFF"]:hover{background-color:#E5EDF7!importa
 .fl-head:hover{background:#E5EDF7}
 .fl-head:active{transform:scale(.98)}
 .fl-head.open{border-radius:16px 16px 0 0;background:#E5EDF7}
-.fl-list{border:1px solid #B9C9DC;border-top:none;border-radius:0 0 12px 12px;padding:8px 0 6px;background:#fff;animation:flOpen .22s ease-out;transform-origin:top}
+.fl-list{border:1px solid #B9C9DC;border-top:none;border-radius:0 0 12px 12px;padding:8px 0 6px;background:#fff;transform-origin:top}
+.fl-list.fl-anim{animation:flOpen .22s ease-out}
 .fl-list .filter-check-row{transition:background .1s}
 .fl-list .filter-check-row:hover{background:#f1f5f9}
 .fl-list>div:first-child:not(.filter-check-row):not([id]){margin:0 10px 6px}
@@ -13809,8 +13810,8 @@ document.addEventListener('click', function(ev){
     render(); requestAnimationFrame(positionAllDrops);
     if (state.filtersOpen) fetchLobDataIfNeeded(function(){ render(); requestAnimationFrame(positionAllDrops); });
   }
-  else if(act==='toggleFilterLobDrop'){ ev.stopPropagation(); state.filterLobDropOpen=!state.filterLobDropOpen; render(); requestAnimationFrame(positionAllDrops); }
-  else if(act==='toggleFilterRepDrop'){ ev.stopPropagation(); state.filterRepDropOpen=!state.filterRepDropOpen; render(); requestAnimationFrame(positionAllDrops); }
+  else if(act==='toggleFilterLobDrop'){ ev.stopPropagation(); state.filterLobDropOpen=!state.filterLobDropOpen; render(); requestAnimationFrame(positionAllDrops); if(state.filterLobDropOpen) flAnimate('toggleFilterLobDrop'); }
+  else if(act==='toggleFilterRepDrop'){ ev.stopPropagation(); state.filterRepDropOpen=!state.filterRepDropOpen; render(); requestAnimationFrame(positionAllDrops); if(state.filterRepDropOpen) flAnimate('toggleFilterRepDrop'); }
   else if(act==='filterLobAll'){
     ev.stopPropagation();
     if (lobAllTicked(lobChecklistKeys())) { state.filterLobNone = true; paintLobTicks(); }
@@ -13870,7 +13871,7 @@ document.addEventListener('click', function(ev){
     state.filterReps = [];
     _insightDrillCache={}; _tradelanePivotCache={}; _tlGrandDrillCache={}; render(); requestAnimationFrame(positionAllDrops);
   }
-  else if(act==='toggleFilterRegionDrop'){ state.filterRegionDropOpen=!state.filterRegionDropOpen; state.filterZoneDropOpen=false; state.filterLobDropOpen=false; state.filterRepDropOpen=false; render(); }
+  else if(act==='toggleFilterRegionDrop'){ state.filterRegionDropOpen=!state.filterRegionDropOpen; state.filterZoneDropOpen=false; state.filterLobDropOpen=false; state.filterRepDropOpen=false; render(); if(state.filterRegionDropOpen) flAnimate('toggleFilterRegionDrop'); }
         else if(act==='toggleFilterRegion'){ var rv=el.getAttribute('data-val'); var ri2=state.filterRegions||[]; var ix=ri2.indexOf(rv); if(ix>-1)ri2.splice(ix,1); else ri2.push(rv); state.filterRegions=ri2;
           // Selecting/deselecting a Region always takes over from any manually-picked
           // Zones — clear filterZones here so render()s auto-expansion cleanly
@@ -13878,7 +13879,7 @@ document.addEventListener('click', function(ev){
           // manual zone picks stuck in place alongside (or instead of) the region.
           state.filterZones = []; state._regionExpandedZones = false;
           render(); }
-        else if(act==='toggleFilterZoneDrop'){ ev.stopPropagation(); state.filterZoneDropOpen=!state.filterZoneDropOpen; render(); requestAnimationFrame(positionAllDrops); }
+        else if(act==='toggleFilterZoneDrop'){ ev.stopPropagation(); state.filterZoneDropOpen=!state.filterZoneDropOpen; render(); requestAnimationFrame(positionAllDrops); if(state.filterZoneDropOpen) flAnimate('toggleFilterZoneDrop'); }
   else if(act==='filterResetAll'){
     ev.stopPropagation();
     state.filterLobNone=false; if(_lobApplyTimer){clearTimeout(_lobApplyTimer);_lobApplyTimer=null;}
@@ -14408,6 +14409,14 @@ function scheduleLobApply(){
 }
 
 // Month picker popup, ops style (16-Dec-2026): ‹ year › header, 3x4 month grid, "This month" link. Months without data are greyed out.
+// Play the open animation on ONLY the list that was just opened (re-renders from ticking rows must not replay it on the others).
+function flAnimate(act){
+  requestAnimationFrame(function(){
+    var h = document.querySelector('.fl-head[data-act="'+act+'"]');
+    var l = h && h.nextElementSibling;
+    if (l && l.classList.contains('fl-list')) l.classList.add('fl-anim');
+  });
+}
 function _mpCal(act, val, dropId, withDots, extraStyle){
   var MN = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   var avail = {}; months26.forEach(function(m){ avail[m] = months26.indexOf(m); });
