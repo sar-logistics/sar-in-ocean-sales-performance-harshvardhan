@@ -3887,13 +3887,13 @@ function adminPage(){
   sections+
   '</div>'+
   (state.syncUsersMessage
-    ? '<div data-act="dismissSyncMessage" style="position:fixed;bottom:90px;right:28px;z-index:100;background:#0D2B5E;color:#FFFFFF;border-radius:10px;padding:12px 18px;font-size:12.5px;font-weight:600;max-width:320px;box-shadow:0 8px 24px rgba(13,43,94,0.3);cursor:pointer;">'+esc(state.syncUsersMessage)+'<div style="font-size:10px;color:#94A9C9;margin-top:4px;font-weight:500;">Click to dismiss</div></div>'
+    ? '<div data-act="dismissSyncMessage" style="position:fixed;bottom:90px;right:28px;z-index:40;background:#0D2B5E;color:#FFFFFF;border-radius:10px;padding:12px 18px;font-size:12.5px;font-weight:600;max-width:320px;box-shadow:0 8px 24px rgba(13,43,94,0.3);cursor:pointer;">'+esc(state.syncUsersMessage)+'<div style="font-size:10px;color:#94A9C9;margin-top:4px;font-weight:500;">Click to dismiss</div></div>'
     : '')+
   (canEdit ?
-    '<button data-act="addUserOpen" data-role="" style="position:fixed;bottom:28px;right:28px;z-index:100;background:linear-gradient(135deg,'+BRAND_A1+','+BRAND_A2+');border:none;border-radius:999px;padding:13px 22px;font-size:13px;font-weight:700;color:#fff;cursor:pointer;display:flex;align-items:center;gap:8px;box-shadow:0 4px 16px rgba(29,95,204,0.4),0 1px 4px rgba(29,95,204,0.25);">'+
+    '<button data-act="addUserOpen" data-role="" style="position:fixed;bottom:28px;right:28px;z-index:40;background:linear-gradient(135deg,'+BRAND_A1+','+BRAND_A2+');border:none;border-radius:999px;padding:13px 22px;font-size:13px;font-weight:700;color:#fff;cursor:pointer;display:flex;align-items:center;gap:8px;box-shadow:0 4px 16px rgba(29,95,204,0.4),0 1px 4px rgba(29,95,204,0.25);">'+
       '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" pointer-events="none"><path d="M12 5v14M5 12h14"/></svg>Add User'+
     '</button>'+
-    '<button data-act="syncNewUsersFromMapping" style="position:fixed;bottom:28px;right:150px;z-index:100;background:#FFFFFF;border:1.5px solid #E3E9F2;border-radius:999px;padding:13px 20px;font-size:13px;font-weight:700;color:#374151;cursor:pointer;display:flex;align-items:center;gap:8px;box-shadow:0 4px 16px rgba(13,43,94,0.12);">'+
+    '<button data-act="syncNewUsersFromMapping" style="position:fixed;bottom:28px;right:150px;z-index:40;background:#FFFFFF;border:1.5px solid #E3E9F2;border-radius:999px;padding:13px 20px;font-size:13px;font-weight:700;color:#374151;cursor:pointer;display:flex;align-items:center;gap:8px;box-shadow:0 4px 16px rgba(13,43,94,0.12);">'+
       '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>Sync New Users'+
     '</button>'
   :'');
@@ -10285,7 +10285,7 @@ function addUserModal(){
   var roleSelected = D.role !== undefined ? D.role : defaultRole;
 
   return '<div data-act="addUserClose" style="position:fixed;inset:0;background:rgba(15,23,40,0.45);z-index:60;display:flex;align-items:center;justify-content:center;">'+
-    '<div data-stop="1" style="background:#FFFFFF;border-radius:16px;padding:28px;width:440px;max-width:95vw;box-shadow:0 20px 60px rgba(13,43,94,0.2);">'+
+    '<div data-stop="1" style="background:#FFFFFF;border-radius:16px;padding:28px;width:440px;max-height:92vh;overflow-y:auto;max-width:95vw;box-shadow:0 20px 60px rgba(13,43,94,0.2);">'+
       '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;">'+
         '<div style="font-size:16px;font-weight:800;color:#0D2B5E;">Add New User</div>'+
         '<button id="add-user-close-btn" data-act="addUserClose" style="background:#F4F7FB;border:none;width:32px;height:32px;border-radius:8px;cursor:pointer;font-size:15px;color:#5B6678;">✕</button>'+
