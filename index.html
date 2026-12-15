@@ -352,6 +352,8 @@ header .btnq[style*="background:#FFFFFF"]:hover{background-color:#E5EDF7!importa
 /* Font harmony with the ops dashboards (16-Dec-2026): one UI font stack everywhere (incl. drill-through); numbers keep alignment via tabular figures instead of the old mono font */
 html,body,button,input,select,textarea{font-family:'Segoe UI',system-ui,sans-serif}
 [style*="DM Mono"],[style*="Inter"],[style*="DM Sans"],.incs-n,.fp-tip{font-family:'Segoe UI',system-ui,sans-serif!important;font-variant-numeric:tabular-nums}
+.kpi-sk{display:inline-block;width:70%;height:18px;border-radius:6px;vertical-align:middle;background:linear-gradient(90deg,#E3EAF6 25%,#F1F5FB 50%,#E3EAF6 75%);background-size:200% 100%;animation:kpiSk 1.1s linear infinite}
+@keyframes kpiSk{from{background-position:200% 0}to{background-position:-200% 0}}
 /* ops-style filter panel (16-Dec-2026) */
 .fl-head{display:flex;align-items:center;justify-content:space-between;border:1px solid #B9C9DC;border-radius:20px;padding:9px 14px;background:#F1F5F9;color:#0D2B5E;cursor:pointer;user-select:none;transition:background .15s,transform .1s}
 .fl-head:hover{background:#E5EDF7}
@@ -3732,6 +3734,9 @@ function kpiRow(M){
   var fmtTeu  = function(v){ return v ? v.toFixed(2) : '—'; };
   var fmtPct  = function(v){ return Math.round(v)+'%'; };
 
+  // Hold the figures (shimmer) until the full job list has loaded: before it, the cards add up per-rep totals that
+  // leave out unmapped General jobs, so they flash a lower number (e.g. 20,397) and then jump (20,665). 15s safety cap.
+  var _kpiPending = !noData && !allDrillRows && (window._kpiHoldUntil || (window._kpiHoldUntil = Date.now() + 15000, setTimeout(function(){ try{ render(); }catch(e){} }, 15100), window._kpiHoldUntil)) > Date.now();
   var kpis = [
     { label:'TOTAL SHIPMENTS', value: noData ? '—' : String(M.shipGrand),                              delta: noData ? null : momDelta(shipData), deltaLabel:periodLabel, vcolor:'#0D2B5E', tint:'#5678C2' },
     { label:'TEUS (OCEAN)',    value: noData ? '—' : (M.teusGrand ? M.teusGrand.toFixed(2) : '\u2014'),delta: noData ? null : momDelta(teuData),  deltaLabel:periodLabel, vcolor:'#0D2B5E', tint:'#0D7C6B' },
@@ -3749,7 +3754,7 @@ function kpiRow(M){
         // Label
         +'<div style="font-size:8px;font-weight:800;letter-spacing:0.1em;color:#5B7298;text-transform:uppercase;margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'+k.label+'</div>'
         // Big value
-        +'<div style="font-family:\'DM Mono\',monospace;font-size:18px;font-weight:700;color:'+k.vcolor+';line-height:1.1;margin-bottom:5px;letter-spacing:-0.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'+k.value+'</div>'
+        +'<div style="font-family:\'DM Mono\',monospace;font-size:18px;font-weight:700;color:'+k.vcolor+';line-height:1.1;margin-bottom:5px;letter-spacing:-0.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'+(_kpiPending ? '<span class="kpi-sk"></span>' : k.value)+'</div>'
         // Delta / sub line removed
       +'</div>';
     }).join('')
