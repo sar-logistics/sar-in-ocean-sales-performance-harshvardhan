@@ -1122,9 +1122,14 @@ async function computeSalesAggregate(db) {
         // Unmapped sales person → Cross Sales, grouped by branch (Location)
         unmapped[job["Sales Person"]] = (unmapped[job["Sales Person"]] || 0) + 1;
         // Skip GENERAL/Road/Clearance — not Ocean Cross Sales
-        if (cls.kind === 'GENERAL' || cls.kind === 'ROAD' || cls.kind === 'CLEARANCE') continue;
+        if (cls.kind === 'ROAD' || cls.kind === 'CLEARANCE') continue;
+        // General from unmapped people: kept OUT of the default branch totals
+        // but still gets its own GENERAL LOB bucket so the explicit/default
+        // LOB filter (which includes GENERAL) counts these jobs too.
+        const _brGeneral = cls.kind === 'GENERAL';
 
         const branch = String(job["Location"] || "Unspecified").trim() || "Unspecified";
+        if (!_brGeneral) {
         if (!branchMonthData[branch]) branchMonthData[branch] = {};
         if (!branchMonthData[branch][monthLabel]) branchMonthData[branch][monthLabel] = { gp: 0, gpProv: 0, gpActual: 0, ship: 0, tons: 0, teu: 0, lcl: 0, rev: 0, revBilled: 0, revProv: 0 };
         branchMonthData[branch][monthLabel].gp   += gp;
@@ -1145,6 +1150,7 @@ async function computeSalesAggregate(db) {
           branchWeekData[branch][wk].gp += gp; branchWeekData[branch][wk].gpProv += gpProv; branchWeekData[branch][wk].gpActual += gpActual; branchWeekData[branch][wk].ship += 1;
           branchWeekData[branch][wk].tons += tons; branchWeekData[branch][wk].teu += teu; branchWeekData[branch][wk].lcl += lcl;
           branchWeekData[branch][wk].rev += rev; branchWeekData[branch][wk].revBilled += revBilledAmt; branchWeekData[branch][wk].revProv += revProvAmt;
+        }
         }
         // LOB accumulation (Sea Export/Import, ISOTANK Export/Import, Air Export/Import)
         {
@@ -1245,6 +1251,11 @@ async function computeSalesAggregate(db) {
     Object.values(repMonthData).some(d => d[m]) ||
     Object.values(branchMonthData).some(d => d[m])
   );
+
+  // Reps/branches whose only jobs are General have a LOB bucket but no
+  // default month data — give them an empty one so they still get a row.
+  for (const k of Object.keys(repLobData)) if (!repMonthData[k]) repMonthData[k] = {};
+  for (const k of Object.keys(branchLobData)) if (!branchMonthData[k]) branchMonthData[k] = {};
 
   const repsRaw = [];
   for (const [repKey, monthData] of Object.entries(repMonthData)) {
