@@ -50,7 +50,7 @@
 
   *{box-sizing:border-box;margin:0;padding:0;}
   html,body{height:100%;}
-  body{font-family:'Inter',system-ui,sans-serif;background:linear-gradient(160deg,#EAF2FC 0%,#F6F9FE 45%,#EEF4FC 100%);color:var(--ink);-webkit-font-smoothing:antialiased;}
+  body{font-family:'Segoe UI',system-ui,sans-serif;background:linear-gradient(160deg,#EAF2FC 0%,#F6F9FE 45%,#EEF4FC 100%);color:var(--ink);-webkit-font-smoothing:antialiased;}
   a{text-decoration:none;}
   button{font-family:inherit;}
   ::-webkit-scrollbar{width:8px;height:8px;}
@@ -349,6 +349,9 @@ header .btnq[style*="background:#FFFFFF"]:hover{background-color:#E5EDF7!importa
 .sb-brandrow:has(.sb-logo-shine:hover,.sb-brand-name:hover) .sb-logo-shine::after{left:150%}
 .sb-brandrow:has(.sb-logo-shine:hover,.sb-brand-name:hover) .sb-logo-img{filter:brightness(0) invert(1) drop-shadow(0 0 6px rgba(255,255,255,.5))!important}
 @media (prefers-reduced-motion:reduce){.sb-brand-fp::after{transition:none}}
+/* Font harmony with the ops dashboards (16-Dec-2026): one UI font stack everywhere (incl. drill-through); numbers keep alignment via tabular figures instead of the old mono font */
+html,body,button,input,select,textarea{font-family:'Segoe UI',system-ui,sans-serif}
+[style*="DM Mono"],[style*="Inter"],[style*="DM Sans"],.incs-n,.fp-tip{font-family:'Segoe UI',system-ui,sans-serif!important;font-variant-numeric:tabular-nums}
 /* ops-style filter panel (16-Dec-2026) */
 .fl-head{display:flex;align-items:center;justify-content:space-between;border:1px solid #B9C9DC;border-radius:20px;padding:9px 14px;background:#F1F5F9;color:#0D2B5E;cursor:pointer;user-select:none;transition:background .15s,transform .1s}
 .fl-head:hover{background:#E5EDF7}
