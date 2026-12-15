@@ -3547,7 +3547,7 @@ function topbar(){
           var _isInsightPage = ['customers','agents','tradelane'].indexOf(state.page) >= 0;
 
           var lobSection = _isInsightPage ? '' : sectionHeader('LOBs', state.filterLobs.length, lobOpen, 'toggleFilterLobDrop').replace('>All LOBs<', state.filterLobNone ? '>No LOBs selected<' : '>All LOBs<')
-            + (lobOpen ? '<div class="fl-list">'
+            + (lobOpen ? '<div class="fl-list'+(state._flAnim==='toggleFilterLobDrop'?' fl-anim':'')+'">'
                 + searchBox('lob-search-input', 'Search LOBs…')
                 + '<div id="lob-checklist" style="max-height:180px;overflow-y:auto;">'
                   + checkRow('All LOBs', lobAllTicked(LOB_KEYS), 'filterLobAll', '')
@@ -3558,7 +3558,7 @@ function topbar(){
 
           var _isSalesRepF = (currentUser && (currentUser.role||'').toLowerCase().trim()==='sales rep'); // Sales Rep: LOB filter only
           var repSection = _isSalesRepF ? '' : sectionHeader('Reps', state.filterReps.length, repOpen, 'toggleFilterRepDrop')
-            + (repOpen ? '<div class="fl-list">'
+            + (repOpen ? '<div class="fl-list'+(state._flAnim==='toggleFilterRepDrop'?' fl-anim':'')+'">'
                 + searchBox('rep-search-input', 'Search reps…')
                 + '<div id="rep-checklist" style="max-height:180px;overflow-y:auto;">'
                   + checkRow('All Reps', state.filterReps.length===0, 'filterRepAll', '')
@@ -3611,7 +3611,7 @@ var _frPanel = state.filterRegions || [];
 // specific person on their own team).
 var _isZonalMgr = currentUser && (currentUser.role||'').toLowerCase().trim()==='zonal manager';
 var regionSection = sectionHeader('Regions', _frPanel.length, regionOpen, 'toggleFilterRegionDrop')
-+ (regionOpen ? '<div class="fl-list">'
++ (regionOpen ? '<div class="fl-list'+(state._flAnim==='toggleFilterRegionDrop'?' fl-anim':'')+'">'
   + _allRegions.map(function(reg){
     var active = _frPanel.indexOf(reg) > -1;
     return '<button data-act="toggleFilterRegion" data-val="'+esc(reg)+'" style="display:inline-block;margin:2px;padding:3px 10px;border-radius:20px;border:1.5px solid '+(active?'#0D7C6B':'#D1D9E6')+';background:'+(active?'#0D7C6B':'#F8FAFC')+';color:'+(active?'#FFFFFF':'#374151')+';font-size:11px;font-weight:600;cursor:pointer;">'+esc(reg)+'</button>';
@@ -3619,7 +3619,7 @@ var regionSection = sectionHeader('Regions', _frPanel.length, regionOpen, 'toggl
   + '</div>' : '');
 
 var zoneSection = sectionHeader('Zones', (state.filterZones||[]).length, zoneOpen, 'toggleFilterZoneDrop')
-            + (zoneOpen ? '<div class="fl-list">'                + '<div id="zone-checklist" style="max-height:180px;overflow-y:auto;">'                  + checkRow('All Zones', (state.filterZones||[]).length===0, 'filterZoneAll', '')                  + allZoneNames.map(function(z){ return checkRow(z, (state.filterZones||[]).indexOf(z)>-1, 'toggleFilterZone', z); }).join('')                + '</div>'              + '</div>' : '');
+            + (zoneOpen ? '<div class="fl-list'+(state._flAnim==='toggleFilterZoneDrop'?' fl-anim':'')+'">'                + '<div id="zone-checklist" style="max-height:180px;overflow-y:auto;">'                  + checkRow('All Zones', (state.filterZones||[]).length===0, 'filterZoneAll', '')                  + allZoneNames.map(function(z){ return checkRow(z, (state.filterZones||[]).indexOf(z)>-1, 'toggleFilterZone', z); }).join('')                + '</div>'              + '</div>' : '');
 
           _dropdownPanels += '<div id="filters-drop" data-stop="1" style="position:fixed;background:#FFFFFF;border-radius:14px;box-shadow:0 12px 36px rgba(13,43,94,0.2),0 0 0 1px rgba(13,43,94,0.07);z-index:9999;width:280px;padding:16px;pointer-events:auto;">'            +'<div style="font-size:10px;font-weight:800;letter-spacing:0.08em;color:#97A1B2;text-transform:uppercase;margin-bottom:12px;">Filters</div>'            +'<div style="display:flex;flex-direction:column;gap:8px;">'+lobSection+((_isZonalMgr||_isSalesRepF)?'':regionSection)+((_isZonalMgr||_isSalesRepF)?'':zoneSection)+repSection+'</div>'            +'<div style="height:1px;background:#EEF2F8;margin:14px 0 12px;"></div>'            +'<div style="display:flex;align-items:center;justify-content:space-between;">'              +'<button data-act="filterResetAll" style="background:none;border:none;color:#94A3B8;font-size:12px;font-weight:600;cursor:pointer;padding:6px 4px;">Reset all</button>'              +'<button data-act="toggleFiltersDrop" style="background:linear-gradient(135deg,'+BRAND_A1+','+BRAND_A2+');border:none;border-radius:999px;color:#fff;font-size:12px;font-weight:700;padding:8px 20px;cursor:pointer;">Done</button>'            +'</div>'          +'</div>';
           return btnHtml;
@@ -13810,8 +13810,8 @@ document.addEventListener('click', function(ev){
     render(); requestAnimationFrame(positionAllDrops);
     if (state.filtersOpen) fetchLobDataIfNeeded(function(){ render(); requestAnimationFrame(positionAllDrops); });
   }
-  else if(act==='toggleFilterLobDrop'){ ev.stopPropagation(); state.filterLobDropOpen=!state.filterLobDropOpen; render(); requestAnimationFrame(positionAllDrops); if(state.filterLobDropOpen) flAnimate('toggleFilterLobDrop'); }
-  else if(act==='toggleFilterRepDrop'){ ev.stopPropagation(); state.filterRepDropOpen=!state.filterRepDropOpen; render(); requestAnimationFrame(positionAllDrops); if(state.filterRepDropOpen) flAnimate('toggleFilterRepDrop'); }
+  else if(act==='toggleFilterLobDrop'){ ev.stopPropagation(); state.filterLobDropOpen=!state.filterLobDropOpen; if(state.filterLobDropOpen) flAnimate('toggleFilterLobDrop'); render(); requestAnimationFrame(positionAllDrops); }
+  else if(act==='toggleFilterRepDrop'){ ev.stopPropagation(); state.filterRepDropOpen=!state.filterRepDropOpen; if(state.filterRepDropOpen) flAnimate('toggleFilterRepDrop'); render(); requestAnimationFrame(positionAllDrops); }
   else if(act==='filterLobAll'){
     ev.stopPropagation();
     if (lobAllTicked(lobChecklistKeys())) { state.filterLobNone = true; paintLobTicks(); }
@@ -13871,7 +13871,7 @@ document.addEventListener('click', function(ev){
     state.filterReps = [];
     _insightDrillCache={}; _tradelanePivotCache={}; _tlGrandDrillCache={}; render(); requestAnimationFrame(positionAllDrops);
   }
-  else if(act==='toggleFilterRegionDrop'){ state.filterRegionDropOpen=!state.filterRegionDropOpen; state.filterZoneDropOpen=false; state.filterLobDropOpen=false; state.filterRepDropOpen=false; render(); if(state.filterRegionDropOpen) flAnimate('toggleFilterRegionDrop'); }
+  else if(act==='toggleFilterRegionDrop'){ state.filterRegionDropOpen=!state.filterRegionDropOpen; state.filterZoneDropOpen=false; state.filterLobDropOpen=false; state.filterRepDropOpen=false; if(state.filterRegionDropOpen) flAnimate('toggleFilterRegionDrop'); render(); }
         else if(act==='toggleFilterRegion'){ var rv=el.getAttribute('data-val'); var ri2=state.filterRegions||[]; var ix=ri2.indexOf(rv); if(ix>-1)ri2.splice(ix,1); else ri2.push(rv); state.filterRegions=ri2;
           // Selecting/deselecting a Region always takes over from any manually-picked
           // Zones — clear filterZones here so render()s auto-expansion cleanly
@@ -13879,7 +13879,7 @@ document.addEventListener('click', function(ev){
           // manual zone picks stuck in place alongside (or instead of) the region.
           state.filterZones = []; state._regionExpandedZones = false;
           render(); }
-        else if(act==='toggleFilterZoneDrop'){ ev.stopPropagation(); state.filterZoneDropOpen=!state.filterZoneDropOpen; render(); requestAnimationFrame(positionAllDrops); if(state.filterZoneDropOpen) flAnimate('toggleFilterZoneDrop'); }
+        else if(act==='toggleFilterZoneDrop'){ ev.stopPropagation(); state.filterZoneDropOpen=!state.filterZoneDropOpen; if(state.filterZoneDropOpen) flAnimate('toggleFilterZoneDrop'); render(); requestAnimationFrame(positionAllDrops); }
   else if(act==='filterResetAll'){
     ev.stopPropagation();
     state.filterLobNone=false; if(_lobApplyTimer){clearTimeout(_lobApplyTimer);_lobApplyTimer=null;}
@@ -14411,11 +14411,8 @@ function scheduleLobApply(){
 // Month picker popup, ops style (16-Dec-2026): ‹ year › header, 3x4 month grid, "This month" link. Months without data are greyed out.
 // Play the open animation on ONLY the list that was just opened (re-renders from ticking rows must not replay it on the others).
 function flAnimate(act){
-  requestAnimationFrame(function(){
-    var h = document.querySelector('.fl-head[data-act="'+act+'"]');
-    var l = h && h.nextElementSibling;
-    if (l && l.classList.contains('fl-list')) l.classList.add('fl-anim');
-  });
+  state._flAnim = act;
+  setTimeout(function(){ if (state._flAnim === act) state._flAnim = null; }, 500);
 }
 function _mpCal(act, val, dropId, withDots, extraStyle){
   var MN = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
