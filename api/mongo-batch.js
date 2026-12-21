@@ -547,10 +547,10 @@ function isoWeekInfo(date) {
 
 // ── Role periods (user, 21-Dec-2026) ──────────────────────────────
 // A person who changes role or zone during the year (Sales Rep → Zonal Manager → Regional Manager, or a zone move) has
-// one row per period in the Ocean mapping sheet, each with "Role", "Role From", "Role To" (a blank date = start / end of
+// one row per period in the Ocean mapping sheet, each with "Role", "Valid From", "Valid To" (a blank date = start / end of
 // that row's FY) and that period's own Zone, Region and targets. A job belongs to the period valid on its date, so earlier
 // jobs stay under the old role and zone and later ones go under the new one; the person keeps every job. Rows without
-// "Role From" / "Role To" are not periods: those people work exactly as before. When one person's periods differ in zone
+// "Valid From" / "Valid To" are not periods: those people work exactly as before. When one person's periods differ in zone
 // or role, each period gets its own row name: + its zone code when the zones differ, + ZM / RM when the roles differ
 // ("Sameer | INZ05" and "Sameer | INZ07 ZM"; "Amit | INZ02" and "Amit | INZ02 · ZM"), so every row is one role in one zone.
 function _rpDay(v) {
@@ -570,7 +570,7 @@ function _rpRoleName(role) {
 function _rolePeriodsFrom(mappingRows) {
   const byPerson = {}, byRow = new Map();
   for (const row of mappingRows) {
-    const f = row["Role From"], t = row["Role To"];
+    const f = _rpCol(row, ["Valid From", "Role From"]), t = _rpCol(row, ["Valid To", "Role To"]);
     if ((f === undefined || f === null || String(f).trim() === "") && (t === undefined || t === null || String(t).trim() === "")) continue;
     const key = normalizeName(row["Sales Rep Name"]);
     if (!key) continue;
@@ -597,6 +597,11 @@ function _rolePeriodsFrom(mappingRows) {
     });
   }
   return { byKey, byRow };
+}
+// The first of these columns that has a value ("Valid From" / "Valid To" in the sheet; "Role From" / "Role To" also read)
+function _rpCol(row, names) {
+  for (const k of names) { const v = row[k]; if (v !== undefined && v !== null && String(v).trim() !== "") return v; }
+  return null;
 }
 // The period of this person valid on date d (a Date from parseSheetDate), or null (no periods / none covers it)
 function _rolePeriodAt(RP, key, d) {
@@ -3296,15 +3301,17 @@ module.exports = async function handler(req, res) {
     }
 
     // Read-only: which columns the Ocean mapping sheet push sent (names only, no values), and the role periods found
-    // (the "Role", "Role From", "Role To" columns, see _rolePeriodsFrom)
+    // (the "Role", "Valid From", "Valid To" columns, see _rolePeriodsFrom); columns = how many rows have a value
     if (action === "mappingColumns") {
       const rows = await _getOceanMappingRows(db);
       const cols = {};
-      rows.forEach((r) => { const fy = r._fy || "none"; cols[fy] = cols[fy] || {}; Object.keys(r).forEach((k) => { if (k.charAt(0) !== "_") cols[fy][k] = (cols[fy][k] || 0) + 1; }); });
+      rows.forEach((r) => { const fy = r._fy || "none"; cols[fy] = cols[fy] || {}; Object.keys(r).forEach((k) => { if (k.charAt(0) !== "_") { const v = r[k]; cols[fy][k] = (cols[fy][k] || 0) + (v !== undefined && v !== null && String(v).trim() !== "" ? 1 : 0); } }); });
       const RP = _rolePeriodsFrom(rows);
       const periods = Array.from(RP.byRow.values()).map((p) => ({ person: String(p.row["Display Name"] || p.row["Sales Rep Name"] || "").trim(),
-        row: p.displayName, role: p.role, zone: p.zone, from: _rpIso(p.from), to: _rpIso(p.to), fy: p.row._fy || null }));
-      return res.status(200).json({ success: true, rows: rows.length, columns: cols, periods });
+        row: p.displayName, role: p.role, zone: p.zone, from: _rpIso(p.from), to: _rpIso(p.to), fy: p.row._fy || null,
+        rawFrom: _rpCol(p.row, ["Valid From", "Role From"]), rawTo: _rpCol(p.row, ["Valid To", "Role To"]), note: p.row["Change Note"] || null }));
+      const roles = {}; rows.forEach((r) => { const v = String(r["Role"] || "").trim(); if (v) roles[v] = (roles[v] || 0) + 1; });
+      return res.status(200).json({ success: true, rows: rows.length, columns: cols, roles, periods });
     }
 
     if (action === "meta") {
