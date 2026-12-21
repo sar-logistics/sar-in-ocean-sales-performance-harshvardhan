@@ -1050,12 +1050,12 @@ function _myRepName(){
   var acct = (currentUser.name || '').trim();
   var rows = (typeof repsRawOriginal !== 'undefined' ? repsRawOriginal : []).filter(function(r){ return !r.isBranch && r.name; });
   var lc = acct.toLowerCase();
-  if (!acct || rows.some(function(r){ return r.name.toLowerCase() === lc; })) return acct;
+  if (!acct || rows.some(function(r){ return r.name.toLowerCase() === lc || (r.person && String(r.person).toLowerCase().trim() === lc); })) return acct;
   var email = (currentUser.email || '').toLowerCase().trim();
   if (!email) return acct;
   var people = {};
   rows.forEach(function(r){
-    if ((r.email || '').toLowerCase().trim() === email) people[normalizeName(r.name)] = r.name;
+    if ((r.email || '').toLowerCase().trim() === email) people[normalizeName(r.name)] = r.person || r.name;   // role-period rows share r.person
   });
   var keys = Object.keys(people);
   return keys.length === 1 ? people[keys[0]] : acct;
@@ -1226,7 +1226,8 @@ function computeFilteredRepsRaw(){
     if (role === 'sales rep') {
       var _mineName = _myRepName().toLowerCase();
       base = base.filter(function(r){
-        return r.name && _mineName && r.name.toLowerCase() === _mineName;
+        // their own rows in every role period too (r.person = the name the periods share)
+        return r.name && _mineName && (r.name.toLowerCase() === _mineName || (r.person && String(r.person).toLowerCase().trim() === _mineName));
       });
     } else if (role === 'zonal manager') {
       var userZones = _userZones(currentUser);
@@ -6186,7 +6187,20 @@ var INC_ZM_SELF = {
 };
 function _incIsZmSelf(name){
   var n = String(name || '').toLowerCase().trim();
+  if (_incSegMgr()[n]) return true;
   return Object.keys(INC_ZM_SELF).some(function(z){ return INC_ZM_SELF[z].toLowerCase() === n; });
+}
+// Role periods from the Ocean mapping sheet (user, 21-Dec-2026; server: _rolePeriodsFrom): a person's row for a period
+// as Zonal Manager / Regional Manager is never paid as a sales rep. For those months they get the ZM incentive only
+// (RM: not paid yet); the zone's GP still includes their jobs.
+var _incSegMgrCache = null;
+function _incSegMgr(){
+  var src = typeof repsRawOriginal !== 'undefined' ? repsRawOriginal : null;
+  if (_incSegMgrCache && _incSegMgrCache.src === src) return _incSegMgrCache.set;
+  var set = {};
+  (src || []).forEach(function(r){ if (r.segRole && r.segRole !== 'Sales Rep' && r.name) set[String(r.name).toLowerCase().trim()] = true; });
+  _incSegMgrCache = { src:src, set:set };
+  return set;
 }
 var INC_RATES = { sales:{ t1:3, t2:7 }, zm:{ t1:2, t2:3 } };
 function _incRate(level, gp, tgt){ var R = INC_RATES[level]; return R && tgt > 0 ? (gp / tgt >= 1 ? R.t2 : R.t1) : null; }

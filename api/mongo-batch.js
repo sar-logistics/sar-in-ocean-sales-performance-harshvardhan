@@ -545,6 +545,68 @@ function isoWeekInfo(date) {
   return { key, weekNum, isoYear, monday, sunday };
 }
 
+// ── Role periods (user, 21-Dec-2026) ──────────────────────────────
+// A person who changes role or zone during the year (Sales Rep → Zonal Manager → Regional Manager, or a zone move) has
+// one row per period in the Ocean mapping sheet, each with "Role", "Role From", "Role To" (a blank date = start / end of
+// that row's FY) and that period's own Zone, Region and targets. A job belongs to the period valid on its date, so earlier
+// jobs stay under the old role and zone and later ones go under the new one; the person keeps every job. Rows without
+// "Role From" / "Role To" are not periods: those people work exactly as before. When one person's periods differ in zone
+// or role, each period gets its own row name: + its zone code when the zones differ, + ZM / RM when the roles differ
+// ("Sameer | INZ05" and "Sameer | INZ07 ZM"; "Amit | INZ02" and "Amit | INZ02 · ZM"), so every row is one role in one zone.
+function _rpDay(v) {
+  if (v === undefined || v === null || v === "") return null;
+  const d = parseSheetDate(v);
+  return d ? Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000 : null;
+}
+function _rpRoleTag(role) {
+  const r = String(role || "").toLowerCase();
+  return r.indexOf("zonal") > -1 || r === "zm" ? "ZM" : r.indexOf("regional") > -1 || r === "rm" ? "RM" : "";
+}
+function _rpRoleName(role) {
+  const t = _rpRoleTag(role);
+  return t === "ZM" ? "Zonal Manager" : t === "RM" ? "Regional Manager" : "Sales Rep";
+}
+// → { byKey: normalized raw name / display name → [period], byRow: Map(mapping row → period) }
+function _rolePeriodsFrom(mappingRows) {
+  const byPerson = {}, byRow = new Map();
+  for (const row of mappingRows) {
+    const f = row["Role From"], t = row["Role To"];
+    if ((f === undefined || f === null || String(f).trim() === "") && (t === undefined || t === null || String(t).trim() === "")) continue;
+    const key = normalizeName(row["Sales Rep Name"]);
+    if (!key) continue;
+    const fy = row._fy === "FY27" ? 27 : row._fy === "FY26" ? 26 : null;
+    const fyFrom = fy ? Date.UTC(2000 + fy - 1, 3, 1) / 86400000 : null, fyTo = fy ? Date.UTC(2000 + fy, 2, 31) / 86400000 : null;
+    const from = _rpDay(f), to = _rpDay(t);
+    const p = { key, row, role: _rpRoleName(row["Role"]), zone: String(row["Zone"] || "Unassigned").trim(),
+      from: from !== null ? from : fyFrom, to: to !== null ? to : fyTo };
+    (byPerson[key] = byPerson[key] || []).push(p);
+    byRow.set(row, p);
+  }
+  const byKey = {};
+  for (const key of Object.keys(byPerson)) {
+    const ps = byPerson[key].sort((a, b) => (a.from === null ? -1e9 : a.from) - (b.from === null ? -1e9 : b.from));
+    // the zone code only when the zones differ, the role (ZM / RM) only when the roles differ
+    const zonesDiffer = new Set(ps.map((p) => p.zone)).size > 1, rolesDiffer = new Set(ps.map((p) => _rpRoleTag(p.role))).size > 1;
+    ps.forEach((p) => {
+      const base = String(p.row["Display Name"] || p.row["Sales Rep Name"] || "").trim();
+      const code = String(p.zone.split(/[\s(]/)[0] || p.zone).trim(), tag = _rpRoleTag(p.role);
+      const suffix = [zonesDiffer ? code : "", rolesDiffer ? tag : ""].filter(Boolean).join(" ");
+      p.displayName = suffix ? base + (base.indexOf("|") > -1 ? " · " : " | ") + suffix : base;
+      const dk = normalizeName(p.row["Display Name"] || "");
+      [key, dk].forEach((k) => { if (k && (byKey[k] = byKey[k] || []).indexOf(p) === -1) byKey[k].push(p); });
+    });
+  }
+  return { byKey, byRow };
+}
+// The period of this person valid on date d (a Date from parseSheetDate), or null (no periods / none covers it)
+function _rolePeriodAt(RP, key, d) {
+  const ps = RP && RP.byKey[key];
+  if (!ps || !d) return null;
+  const n = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000;
+  return ps.find((p) => (p.from === null || n >= p.from) && (p.to === null || n <= p.to)) || null;
+}
+function _rpIso(day) { return day === null || day === undefined ? null : new Date(day * 86400000).toISOString().slice(0, 10); }
+
 async function getDrillRows(db, entity, metric, month, lobsParam) {
   const _seenJobs = new Set(); // job de-duplication (see _jobDupKey)
   const activeLobs = lobsParam ? lobsParam.split(',').map(s=>s.trim()).filter(Boolean) : [];
@@ -577,6 +639,7 @@ async function getDrillRows(db, entity, metric, month, lobsParam) {
     const repLookupByFY = { FY26: {}, FY27: {} };
     const repsByZoneByFY = { FY26: {}, FY27: {} };
     const normByDisplayByFY = { FY26: {}, FY27: {} };
+    const RP = _rolePeriodsFrom(mappingRows);   // role periods: a job's zone / row name by its date
 
     for (const row of mappingRows) {
       const rawName = row["Sales Rep Name"];
@@ -673,6 +736,8 @@ async function getDrillRows(db, entity, metric, month, lobsParam) {
         // dataset (allDrillRows) that had been missed.
         let _zone = _meta ? _meta.zone : null;
         let _dn   = _meta ? _meta.displayName : null;
+        const _rpD = _rolePeriodAt(RP, salesPerson, d);
+        if (_rpD) { _zone = _rpD.zone; _dn = _rpD.displayName; }
 
         const _fm = finMetrics(job);
         const rowGP = _fm.gp;
@@ -912,6 +977,7 @@ async function computeSalesAggregate(db) {
   const mappingRows = await _getOceanMappingRows(db);
   // Sort oldest→newest so newest rows overwrite old ones for the same rep+FY
   mappingRows.sort((a,b) => new Date(a._insertedAt||0) - new Date(b._insertedAt||0));
+  const RP = _rolePeriodsFrom(mappingRows);   // role periods (see _rolePeriodsFrom)
   const repLookupByFY = { FY26: {}, FY27: {} };
   // Best (highest monthly target) mapping row per Display Name + Zone, remembered while reading the sheet, because
   // rows that share a Display Name overwrite each other in repLookupByFY below (14-Dec-2026).
@@ -934,8 +1000,9 @@ async function computeSalesAggregate(db) {
     const dailyTargetUSD  = yearlyTargetUSD > 0 ? Math.round(yearlyTargetUSD / 365) : 0;
     const dailyTarget     = dailyTargetUSD * USD_TO_INR;
     const existing = repLookupByFY[fy][key];
+    const _rpRow = RP.byRow.get(row);
     // Overwrite unless existing has a target and new one doesn't
-    if (existing && existing.monthlyTarget > 0 && monthlyTarget === 0) continue;
+    if (!_rpRow && existing && existing.monthlyTarget > 0 && monthlyTarget === 0) continue;
     const entry = {
       displayName:   String(row["Display Name"] || row["Sales Rep Name"] || "").trim(),
       zone:          String(row["Zone"] || "Unassigned").trim(),
@@ -963,6 +1030,20 @@ async function computeSalesAggregate(db) {
       })(),
       email:         String(row["Email ID"] || "").toLowerCase().trim(),
     };
+    if (_rpRow) {
+      // A role period: its own row (name, zone, targets); join / exit = the period's dates within the person's own
+      const jd = entry.joinDate, xd = entry.exitDate;
+      const pf = _rpRow.from !== null ? new Date(_rpRow.from * 86400000) : null;
+      const pt = _rpRow.to !== null ? new Date(_rpRow.to * 86400000 + 86399000) : null;
+      _rpRow.entry = Object.assign({}, entry, {
+        displayName: _rpRow.displayName,
+        joinDate: pf && (!jd || pf > jd) ? pf : jd,
+        exitDate: pt && (!xd || pt < xd) ? pt : xd,
+        segRole: _rpRow.role, segFrom: _rpIso(_rpRow.from), segTo: _rpIso(_rpRow.to), person: String(row["Display Name"] || row["Sales Rep Name"] || "").trim(),
+      });
+      // the plain lookup (dates no period covers) keeps the person's first row only
+      if (existing) continue;
+    }
     repLookupByFY[fy][key] = entry;
     { const _kB = entry.displayName + "||" + entry.zone; const _cB = _bestTgtMeta[_kB];
       if (!_cB || (entry.monthlyTarget || 0) > (_cB.monthlyTarget || 0)) _bestTgtMeta[_kB] = entry; }
@@ -1071,7 +1152,9 @@ async function computeSalesAggregate(db) {
       const _mappedBetter = (_mFY26 && _mFY26.zone && _mFY26.zone !== 'Unassigned') ? _mFY26
                           : (_mFY27 && _mFY27.zone && _mFY27.zone !== 'Unassigned') ? _mFY27
                           : null;
-      const mapped = (_mappedRaw && _mappedRaw.zone && _mappedRaw.zone !== 'Unassigned') ? _mappedRaw : (_mappedBetter || _mappedRaw);
+      const _rpJ = _rolePeriodAt(RP, salesPerson, rowDate);   // role period valid on the job's date
+      const mapped = _rpJ && _rpJ.entry ? _rpJ.entry
+        : (_mappedRaw && _mappedRaw.zone && _mappedRaw.zone !== 'Unassigned') ? _mappedRaw : (_mappedBetter || _mappedRaw);
 
       const _fm = finMetrics(job);
       const gp = _fm.gp;
@@ -1307,6 +1390,7 @@ async function computeSalesAggregate(db) {
       exitDate:     meta.exitDate && !isNaN(meta.exitDate) ? meta.exitDate.toISOString().slice(0,10) : null,
       weekData: repWeekData[repKey] || {},
       lobData: repLobData[repKey] || {},
+      ...(meta.segRole ? { segRole: meta.segRole, segFrom: meta.segFrom, segTo: meta.segTo, person: meta.person } : {}),
     });
   }
 
@@ -1314,7 +1398,27 @@ async function computeSalesAggregate(db) {
   // appear in the dashboard with zero-filled metrics instead of being silently
   // dropped just because they have no job records yet.
   const _existingRepKeys = new Set(repsRaw.map(r => normalizeName(r.name)));
+  const _existingRepNames = new Set(repsRaw.map(r => r.name));
   const _seenMappingKeys = new Set();
+  // A role period with no jobs yet still gets its row (e.g. a ZM who started this month)
+  for (const p of RP.byRow.values()) {
+    const entry = p.entry;
+    if (!entry || _existingRepNames.has(entry.displayName)) continue;
+    _existingRepNames.add(entry.displayName);
+    const zeroArr = activeMonths.map(() => 0);
+    repsRaw.push({
+      name: entry.displayName, zone: entry.zone, region: entry.region || "", lob: entry.lob, email: entry.email, hue: zoneHue(entry.zone),
+      gp: zeroArr, gpProv: zeroArr, gpActual: zeroArr, ship: zeroArr, tons: zeroArr, teu: zeroArr, lcl: zeroArr,
+      rev: zeroArr, revBilled: zeroArr, revProv: zeroArr, tank: zeroArr,
+      tgt: entry.monthlyTarget || 0, weeklyTgt: entry.weeklyTarget || 0, yearlyTgt: entry.yearlyTarget || 0,
+      fy26YearlyTgt: entry.yearlyTarget || 0, fy27YearlyTgt: entry.yearlyTarget || 0, dailyTgt: entry.dailyTarget || 0,
+      tgtUSD: entry.monthlyTargetUSD || 0, weeklyTgtUSD: entry.weeklyTargetUSD || 0, yearlyTgtUSD: entry.yearlyTargetUSD || 0, dailyTgtUSD: entry.dailyTargetUSD || 0,
+      joinDate: entry.joinDate && !isNaN(entry.joinDate) ? entry.joinDate.toISOString().slice(0,10) : null,
+      exitDate: entry.exitDate && !isNaN(entry.exitDate) ? entry.exitDate.toISOString().slice(0,10) : null,
+      weekData: {}, lobData: {},
+      segRole: entry.segRole, segFrom: entry.segFrom, segTo: entry.segTo, person: entry.person,
+    });
+  }
   for (const fy of ["FY26", "FY27"]) {
     for (const [key, entry] of Object.entries(repLookupByFY[fy] || {})) {
       const normKey = normalizeName(entry.displayName);
@@ -2973,7 +3077,7 @@ module.exports = async function handler(req, res) {
   }
 
   // "sales" is a read action — allow GET. Everything else requires POST.
-  const READ_ONLY_ACTIONS = new Set(["sales", "meta", "debug", "srrProbe", "customers", "agents", "tradelane", "usage", "org", "lobCheck", "drill", "tradelaneDrill", "ping", "finance", "financeDebug", "op", "pendencyDrill", "tradelaneDebug", "ar", "arDetail", "incentiveOutstanding", "incentiveRuns", "incentiveRun", "incentiveShipment", "incentiveHeld", "incentiveAccess", "incentiveLock", "incentiveSnapshot", "incentiveLockCheck", "incentiveRunCheck", "incentiveTargets"]);
+  const READ_ONLY_ACTIONS = new Set(["sales", "meta", "debug", "srrProbe", "customers", "agents", "tradelane", "usage", "org", "lobCheck", "drill", "tradelaneDrill", "ping", "finance", "financeDebug", "op", "pendencyDrill", "tradelaneDebug", "ar", "arDetail", "incentiveOutstanding", "incentiveRuns", "incentiveRun", "incentiveShipment", "incentiveHeld", "incentiveAccess", "incentiveLock", "incentiveSnapshot", "incentiveLockCheck", "incentiveRunCheck", "incentiveTargets", "mappingColumns"]);
   if (!READ_ONLY_ACTIONS.has(action) && req.method !== "POST") {
     return res.status(405).json({ error: "Use POST for this action." });
   }
@@ -3189,6 +3293,18 @@ module.exports = async function handler(req, res) {
         result[collName] = { totalRows: rows.length, lobBreakdown: counts };
       }
       return res.status(200).json({ success: true, result });
+    }
+
+    // Read-only: which columns the Ocean mapping sheet push sent (names only, no values), and the role periods found
+    // (the "Role", "Role From", "Role To" columns, see _rolePeriodsFrom)
+    if (action === "mappingColumns") {
+      const rows = await _getOceanMappingRows(db);
+      const cols = {};
+      rows.forEach((r) => { const fy = r._fy || "none"; cols[fy] = cols[fy] || {}; Object.keys(r).forEach((k) => { if (k.charAt(0) !== "_") cols[fy][k] = (cols[fy][k] || 0) + 1; }); });
+      const RP = _rolePeriodsFrom(rows);
+      const periods = Array.from(RP.byRow.values()).map((p) => ({ person: String(p.row["Display Name"] || p.row["Sales Rep Name"] || "").trim(),
+        row: p.displayName, role: p.role, zone: p.zone, from: _rpIso(p.from), to: _rpIso(p.to), fy: p.row._fy || null }));
+      return res.status(200).json({ success: true, rows: rows.length, columns: cols, periods });
     }
 
     if (action === "meta") {
