@@ -1362,6 +1362,10 @@ async function computeSalesAggregate(db) {
   for (const k of Object.keys(branchLobData)) if (!branchMonthData[k]) branchMonthData[k] = {};
 
   const repsRaw = [];
+  // The Role of a person who isn't split (one zone, one role), by row: their record may have been built from another
+  // FY's mapping row, which has no Role
+  const _roleByRepKey = {};
+  for (const p of RP.byRow.values()) if (!p.split && p.entry) _roleByRepKey[p.entry.displayName + "||" + p.entry.zone] = p.role;
   for (const [repKey, monthData] of Object.entries(repMonthData)) {
     let meta = repMeta[repKey];
     if (!meta) continue; // skip reps in job data but missing from mapping sheet
@@ -1411,7 +1415,8 @@ async function computeSalesAggregate(db) {
       exitDate:     meta.exitDate && !isNaN(meta.exitDate) ? meta.exitDate.toISOString().slice(0,10) : null,
       weekData: repWeekData[repKey] || {},
       lobData: repLobData[repKey] || {},
-      ...(meta.segRole ? { segRole: meta.segRole, segFrom: meta.segFrom, segTo: meta.segTo, person: meta.person } : {}),
+      ...(meta.segFrom || meta.segTo || meta.person ? { segRole: meta.segRole, segFrom: meta.segFrom, segTo: meta.segTo, person: meta.person }
+        : (meta.segRole || _roleByRepKey[repKey]) ? { segRole: meta.segRole || _roleByRepKey[repKey] } : {}),
     });
   }
 
