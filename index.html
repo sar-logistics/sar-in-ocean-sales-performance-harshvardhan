@@ -6193,6 +6193,40 @@ function _incIsZmSelf(name){
 // Role periods from the Ocean mapping sheet (user, 21-Dec-2026; server: _rolePeriodsFrom): a person's row for a period
 // as Zonal Manager / Regional Manager is never paid as a sales rep. For those months they get the ZM incentive only
 // (RM: not paid yet); the zone's GP still includes their jobs.
+// A zone whose ZM changes (dated Zonal Manager periods in the mapping sheet, server: segFrom / segTo): its ZM periods,
+// as day numbers. Whole-year ZM tags (no dates) never split a zone.
+function _incDayNo(iso){ var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) / 86400000 : null; }
+function _incMonDay0(ml){ var b = String(ml).split('-'); return Date.UTC(2000 + parseInt(b[1], 10), MONTH_NAME_TO_IDX[b[0]], 1) / 86400000; }
+function _incMonDay1(ml){ var b = String(ml).split('-'); return Date.UTC(2000 + parseInt(b[1], 10), MONTH_NAME_TO_IDX[b[0]] + 1, 0) / 86400000; }
+function _incRowDay(row){ var d = _incDayNo(row._d); return d !== null ? d : row._ml ? _incMonDay0(row._ml) + 14 : null; }
+function _incDaySpan(a, b){
+  function f(n){ var d = new Date(n * 86400000); return d.getUTCDate() + ' ' + ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getUTCMonth()]; }
+  return a === b ? f(a) : f(a) + ' – ' + f(b);
+}
+function _incZmPeriods(zone){
+  var out = [];
+  (repsRawOriginal || []).forEach(function(r){
+    if (r.segRole !== 'Zonal Manager' || r.zone !== zone || !(r.segFrom || r.segTo)) return;
+    var f = _incDayNo(r.segFrom), t = _incDayNo(r.segTo);
+    out.push({ name:String(r.person || r.name).split('|')[0].trim(), from:f === null ? -1e9 : f, to:t === null ? 1e9 : t });
+  });
+  return out.sort(function(a, b){ return a.from - b.from; });
+}
+// The zone's own ZM (days no dated period covers): the name in the zone's brackets, "INZ07 (Kunal)" → Kunal
+function _incZoneZmName(zone){ var m = /\(([^)]+)\)/.exec(String(zone || '')); return m ? m[1].trim() : 'Zonal manager'; }
+// Days c0..c1 cut by the ZM periods → [{ name, from, to }], consecutive pieces of one name joined
+function _incCutDays(c0, c1, P, other){
+  var out = [], cur = c0;
+  function add(name, a, b){ if (a > b) return; var l = out[out.length - 1]; if (l && l.name === name && l.to === a - 1) l.to = b; else out.push({ name:name, from:a, to:b }); }
+  P.forEach(function(p){
+    if (p.to < cur || p.from > c1) return;
+    if (p.from > cur) add(other, cur, p.from - 1);
+    var a = Math.max(p.from, cur), b = Math.min(p.to, c1);
+    add(p.name, a, b); cur = b + 1;
+  });
+  if (cur <= c1) add(other, cur, c1);
+  return out;
+}
 var _incSegMgrCache = null;
 function _incSegMgr(){
   var src = typeof repsRawOriginal !== 'undefined' ? repsRawOriginal : null;
@@ -6658,6 +6692,37 @@ function _incentivePageInner(foldQ, pre){
     : filteredMonths().map(colDisplayLabel).map(function(l){ var p = String(l).split('||'); return { top:p[0], sub:p[1] || '' }; });
   nCols = reps[0].gp.length;
 
+  // Zonal manager changes inside a quarter (user, 21-Dec-2026, role periods): each ZM is paid for their own days. Per
+  // zone and quarter column the days are cut by the zone's dated ZM periods; each piece is a hidden zone entry
+  // ("zone ⟂ ZM": its jobs by date, the zone's target × its share of the days). Only where a column has 2+ pieces.
+  var zmSplit = {}, zmSegs = [], zmSegBy = {};
+  if (qCols) cap.forEach(function(z){
+    if (!z.isZone || z.isGrand) return;
+    var P = _incZmPeriods(z.name); if (!P.length) return;
+    var cols = {};
+    qCols.forEach(function(g, ci){
+      var c0 = _incMonDay0(g.months[0]), c1 = _incMonDay1(g.months[g.months.length - 1]);
+      var pieces = _incCutDays(c0, c1, P, _incZoneZmName(z.name));
+      if (pieces.length < 2) return;
+      cols[ci] = pieces;
+      pieces.forEach(function(p){
+        var sn = z.name + ' \u27c2 ' + p.name;
+        var S = zmSegBy[sn] || (zmSegBy[sn] = { name:sn, zmSegOf:z.name, zmName:p.name, isZone:true, initials:z.initials, avatarBg:z.avatarBg,
+          gp:zeros(), tgt:zeros(), drillCells:[null].concat(new Array(nCols).fill(null)) });
+        S.tgt[ci] += (z.tgt[ci] || 0) * (p.to - p.from + 1) / (c1 - c0 + 1);
+        var W = window._incZmWhen || (window._incZmWhen = {}); W[sn + '|' + g.label] = (W[sn + '|' + g.label] && W[sn + '|' + g.label] !== _incDaySpan(p.from, p.to) ? W[sn + '|' + g.label] + ', ' : '') + _incDaySpan(p.from, p.to);
+      });
+    });
+    if (Object.keys(cols).length) zmSplit[z.name] = cols;
+  });
+  Object.keys(zmSegBy).forEach(function(k){ zmSegs.push(zmSegBy[k]); });
+  function zmSegOfRow(zk, ci, row){
+    var ps = zmSplit[zk] && zmSplit[zk][ci]; if (!ps) return null;
+    var d = _incRowDay(row);
+    for (var i = 0; i < ps.length; i++) if (d >= ps[i].from && d <= ps[i].to) return zk + ' \u27c2 ' + ps[i].name;
+    return null;
+  }
+
   // One pass over the shipment rows: Core GP (SEA EXPORT / SEA IMPORT) and GP removed for each INC_RM reason,
   // per rep (display name), per zone and for the Grand Total. Cross = total − Core.
   var colOf = {};
@@ -6693,9 +6758,11 @@ function _incentivePageInner(foldQ, pre){
     bump(gAgg, ci, g, isCore, why, row);
     var zk = row._zone || 'Cross Sales';
     bump(byZone[zk] || (byZone[zk] = newAgg()), ci, g, isCore, why, row);
+    var sn = zmSegOfRow(zk, ci, row);
+    if (sn) { bump(byZone[sn] || (byZone[sn] = newAgg()), ci, g, isCore, why, row); zmSegBy[sn].gp[ci] += g; }
   });
   reps.forEach(function(r){ withAgg(r, byRep[r.name]); });
-  return { reps:reps, zones:cap.filter(function(c){ return c.isZone; }), byZone:byZone, heads:heads, groups:groups, nCols:nCols };
+  return { reps:reps, zones:cap.filter(function(c){ return c.isZone; }).concat(zmSegs), byZone:byZone, heads:heads, groups:groups, nCols:nCols };
   })();
   if (typeof B === 'string' || window._incCollect) return B;
   // Step 2: the calculation and the table
@@ -6792,7 +6859,28 @@ function _incentivePageInner(foldQ, pre){
       };
     }
     var U = _incUnitOn();
-    return (e._calc = { core: part(true), cross: U ? unitPart('cross') : part(false), tank: U ? unitPart('tank') : null });
+    var R = { core: part(true), cross: U ? unitPart('cross') : part(false), tank: U ? unitPart('tank') : null };
+    // A zone whose ZM changed inside a quarter: in that column each ZM is paid on their own days (their own GP%,
+    // rate and Final GP), and the zone's incentive is the sum; zmSplit lists them for the Total Incentive cell
+    if (e.zmSegs && e.zmSegs.length) {
+      var SC = e.zmSegs.map(calc);
+      ['core', 'cross', 'tank'].forEach(function(k){
+        var P = R[k]; if (!P || P.zmNone) return;
+        var split = false;
+        P.zmSplit = P.inc.map(function(v, ci){
+          var on = e.zmSegs.filter(function(s){ return s.tgt[ci] > 0 || s.gp[ci] !== 0; });
+          if (on.length < 2) return null;
+          split = true;
+          var L = on.map(function(s){ var Q = SC[e.zmSegs.indexOf(s)][k]; return { name:s.zmName, when:(window._incZmWhen || {})[s.name + '|' + (heads[ci] && heads[ci].top)] || '', inc:Q.inc[ci], ach:Q.ach[ci], rate:Q.rate[ci] }; });
+          var paid = L.filter(function(x){ return x.inc !== null && x.inc !== undefined; });
+          P.inc[ci] = paid.length ? sum(paid.map(function(x){ return x.inc; })) : null;
+          return L;
+        });
+        if (split) P.incT = P.inc.some(function(v){ return v !== null && v !== undefined; }) ? sum(P.inc.map(function(v){ return v || 0; })) : null;
+        else P.zmSplit = null;
+      });
+    }
+    return (e._calc = R);
   }
   function particulars(ent){
     var c = calc(ent), tgt = ent.tgt, T = sum(tgt);
@@ -6839,7 +6927,7 @@ function _incentivePageInner(foldQ, pre){
     ], P.surplus ? [
       { label:'Bar ('+bpL+' of Target GP)', sub:true, ded:true, type:'cur', color:'#475569', vals:P.bar, total:P.barT }
     ] : []);
-    rows.push({ label:'Total Incentive', type:'inc', bold:true, primary:true, shade:true, color:'#6B3FA0', vals:P.inc, total:P.incT, rates:P.rate, rateT:P.rateT,
+    rows.push({ label:'Total Incentive', type:'inc', bold:true, primary:true, shade:true, color:'#6B3FA0', vals:P.inc, total:P.incT, rates:P.rate, rateT:P.rateT, zmSplit:P.zmSplit,
       // Each amount says why: this person's GP% and the rate it gives (rate table above the table)
       isZone:!!ent.isZone, ach:P.ach, noTgt:!!noT });
     return rows;
@@ -6944,13 +7032,19 @@ function _incentivePageInner(foldQ, pre){
       var fyCell = '<td'+drillAttrs(p.total, tot, 0)+' style="position:sticky;left:'+FY_LEFT+'px;z-index:2;'+cell+'background:'+(p.shade ? '#F5EDD3' : totBg)+';font-weight:'+wt(tot)+';color:'+tot.c+';box-shadow:inset 2px 0 0 '+BORDER_STRONG+', inset -2px 0 0 #D9B45C;">'+tot.t+'</td>';
       var mCells = p.vals.map(function(v, vi){
         var f = B.blank && B.blank[vi] ? { t:'–', c:'#CBD3DF', dash:true } : fmtVal(v, p, p.rates ? p.rates[vi] : null, p.ach ? p.ach[vi] : null);   // quarter not paid yet
+        // Two zonal managers in this quarter: each one's own days, GP% and amount, then the zone's total
+        if (p.zmSplit && p.zmSplit[vi] && !(B.blank && B.blank[vi])) f = { c:'#6B3FA0', t:p.zmSplit[vi].map(function(x){
+            var why = x.inc === null || x.inc === undefined ? (x.ach != null ? x.ach + '% GP · below 75%' : 'not eligible') : (x.ach != null ? x.ach + '% GP → ' : '') + x.rate + '%';
+            return '<div style="font-size:10.5px;font-weight:600;color:#8E7BB5;white-space:nowrap;">'+esc(x.name)+(x.when ? ' <span style="color:#A0AEC0;">('+esc(x.when)+')</span>' : '')+' · '+why+' · <span style="color:#6B3FA0;">'+(x.inc === null || x.inc === undefined ? '–' : fmtCur(x.inc))+'</span></div>';
+          }).join('') + '<div style="border-top:1px solid #E5DCF3;margin-top:2px;padding-top:2px;">'+(v === null || v === undefined ? '–' : fmtCur(v))+'</div>' };
         return '<td'+drillAttrs(v, f, vi + 1)+' style="'+cell+'background:'+bg+';border-right:1px solid '+BORDER+';font-weight:'+wt(f)+';color:'+f.c+';">'+f.t+'</td>';
       }).join('');
       return '<tr style="background:'+bg+';'+topBorder+'">'+nameCell+partCell+mCells+'</tr>';   // no Grand Total column
     }).join('');
   }
 
-  var zones = B.zones;
+  var zmSegAll = B.zones.filter(function(z){ return z.zmSegOf; });
+  var zones = B.zones.filter(function(z){ return !z.zmSegOf; });
   window._incZoneNames = zones.map(function(z){ return z.name; }).filter(function(n){ return n !== 'Cross Sales'; });
   var body = '';   // no Grand Total block; zones (or reps) only
   var zEnts = [];
@@ -6959,6 +7053,8 @@ function _incentivePageInner(foldQ, pre){
       var zReps = reps.filter(function(r){ return (r.zone || 'Cross Sales') === z.name; });
       var zEnt = withAgg({ name:z.name, initials:z.initials, avatarBg:z.avatarBg, isZone:true, gp:z.gp, tgt:z.tgt, drillCells:z.drillCells,
                       repCount:zReps.length, members:zReps }, byZone[z.name]);
+      var zSegs = zmSegAll.filter(function(s){ return s.zmSegOf === z.name; });
+      if (zSegs.length) zEnt.zmSegs = zSegs.map(function(s){ return withAgg(Object.assign({}, s, { _calc:null }), byZone[s.name]); });
       zEnts.push(zEnt);
       // The Cross Sales block (its zone row and its reps) isn't shown in the table (user, 1-Dec-2026); the Summary and
       // the payout runs are unchanged

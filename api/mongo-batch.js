@@ -3332,7 +3332,17 @@ module.exports = async function handler(req, res) {
         row: p.displayName, role: p.role, zone: p.zone, from: _rpIso(p.from), to: _rpIso(p.to), fy: p.row._fy || null,
         rawFrom: _rpCol(p.row, ["Valid From", "Role From"]), rawTo: _rpCol(p.row, ["Valid To", "Role To"]), note: p.row["Change Note"] || null }));
       const roles = {}; rows.forEach((r) => { const v = String(r["Role"] || "").trim(); if (v) roles[v] = (roles[v] || 0) + 1; });
-      return res.status(200).json({ success: true, rows: rows.length, columns: cols, roles, periods });
+      // Problems: a zone with two zonal managers on the same day, or one person's periods overlapping
+      const problems = [], all = Array.from(RP.byRow.values()), lo = (p) => (p.from === null ? -1e9 : p.from), hi = (p) => (p.to === null ? 1e9 : p.to);
+      const nm = (p) => String(p.row["Display Name"] || p.row["Sales Rep Name"] || "").trim();
+      for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
+        const a = all[i], b = all[j];
+        if (lo(a) > hi(b) || lo(b) > hi(a) || a.row._fy !== b.row._fy) continue;
+        if (a.key !== b.key && a.role === "Zonal Manager" && b.role === "Zonal Manager" && a.zone === b.zone)
+          problems.push("Zone " + a.zone + " has two zonal managers at the same time: " + nm(a) + " and " + nm(b));
+        if (a.key === b.key && a.split) problems.push(nm(a) + ": two periods overlap (" + a.zone + " / " + b.zone + ")");
+      }
+      return res.status(200).json({ success: true, rows: rows.length, columns: cols, roles, problems, periods });
     }
 
     if (action === "meta") {
