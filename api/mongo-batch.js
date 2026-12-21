@@ -571,23 +571,32 @@ function _rolePeriodsFrom(mappingRows) {
   const byPerson = {}, byRow = new Map();
   for (const row of mappingRows) {
     const f = _rpCol(row, ["Valid From", "Role From"]), t = _rpCol(row, ["Valid To", "Role To"]);
-    if ((f === undefined || f === null || String(f).trim() === "") && (t === undefined || t === null || String(t).trim() === "")) continue;
+    // a row is part of a person's role history when it has a date or a Role
+    if (f === null && t === null && !String(row["Role"] || "").trim()) continue;
     const key = normalizeName(row["Sales Rep Name"]);
     if (!key) continue;
     const fy = row._fy === "FY27" ? 27 : row._fy === "FY26" ? 26 : null;
     const fyFrom = fy ? Date.UTC(2000 + fy - 1, 3, 1) / 86400000 : null, fyTo = fy ? Date.UTC(2000 + fy, 2, 31) / 86400000 : null;
     const from = _rpDay(f), to = _rpDay(t);
     const p = { key, row, role: _rpRoleName(row["Role"]), zone: String(row["Zone"] || "Unassigned").trim(),
-      from: from !== null ? from : fyFrom, to: to !== null ? to : fyTo };
+      from: from !== null ? from : fyFrom, to: to !== null ? to : fyTo, openFrom: from === null, openTo: to === null };
     (byPerson[key] = byPerson[key] || []).push(p);
     byRow.set(row, p);
   }
   const byKey = {};
   for (const key of Object.keys(byPerson)) {
     const ps = byPerson[key].sort((a, b) => (a.from === null ? -1e9 : a.from) - (b.from === null ? -1e9 : b.from));
-    // the zone code only when the zones differ, the role (ZM / RM) only when the roles differ
+    // a blank date ends where the person's next period starts (or starts after the previous one ends), never overlapping it
+    ps.forEach((p, i) => {
+      const next = ps[i + 1], prev = ps[i - 1];
+      if (p.openTo && next && next.from !== null && (p.to === null || next.from <= p.to) && next.from > (p.from === null ? -1e9 : p.from)) p.to = next.from - 1;
+      if (p.openFrom && prev && prev.to !== null && (p.from === null || prev.to >= p.from) && prev.to < (p.to === null ? 1e9 : p.to)) p.from = prev.to + 1;
+    });
+    // the zone code only when the zones differ, the role (ZM / RM) only when the roles differ. A person with one zone and
+    // one role all along isn't split at all (split = false): their row keeps its name and dates and only carries the Role.
     const zonesDiffer = new Set(ps.map((p) => p.zone)).size > 1, rolesDiffer = new Set(ps.map((p) => _rpRoleTag(p.role))).size > 1;
     ps.forEach((p) => {
+      p.split = zonesDiffer || rolesDiffer;
       const base = String(p.row["Display Name"] || p.row["Sales Rep Name"] || "").trim();
       const code = String(p.zone.split(/[\s(]/)[0] || p.zone).trim(), tag = _rpRoleTag(p.role);
       const suffix = [zonesDiffer ? code : "", rolesDiffer ? tag : ""].filter(Boolean).join(" ");
@@ -608,7 +617,14 @@ function _rolePeriodAt(RP, key, d) {
   const ps = RP && RP.byKey[key];
   if (!ps || !d) return null;
   const n = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000;
-  return ps.find((p) => (p.from === null || n >= p.from) && (p.to === null || n <= p.to)) || null;
+  // periods covering the date; when they overlap (e.g. a whole-year row and a dated one) the shortest wins
+  let best = null, bestLen = Infinity;
+  for (const p of ps) {
+    if ((p.from !== null && n < p.from) || (p.to !== null && n > p.to)) continue;
+    const len = (p.to === null ? 1e9 : p.to) - (p.from === null ? -1e9 : p.from);
+    if (len < bestLen) { best = p; bestLen = len; }
+  }
+  return best;
 }
 function _rpIso(day) { return day === null || day === undefined ? null : new Date(day * 86400000).toISOString().slice(0, 10); }
 
@@ -1040,14 +1056,14 @@ async function computeSalesAggregate(db) {
       const jd = entry.joinDate, xd = entry.exitDate;
       const pf = _rpRow.from !== null ? new Date(_rpRow.from * 86400000) : null;
       const pt = _rpRow.to !== null ? new Date(_rpRow.to * 86400000 + 86399000) : null;
-      _rpRow.entry = Object.assign({}, entry, {
+      _rpRow.entry = _rpRow.split ? Object.assign({}, entry, {
         displayName: _rpRow.displayName,
         joinDate: pf && (!jd || pf > jd) ? pf : jd,
         exitDate: pt && (!xd || pt < xd) ? pt : xd,
         segRole: _rpRow.role, segFrom: _rpIso(_rpRow.from), segTo: _rpIso(_rpRow.to), person: String(row["Display Name"] || row["Sales Rep Name"] || "").trim(),
-      });
-      // the plain lookup (dates no period covers) keeps the person's first row only
-      if (existing) continue;
+      }) : Object.assign(entry, { segRole: _rpRow.role });   // not split: same row as always, with its Role
+      // a split person: the plain lookup (dates no period covers) keeps their first row only
+      if (_rpRow.split && existing) continue;
     }
     repLookupByFY[fy][key] = entry;
     { const _kB = entry.displayName + "||" + entry.zone; const _cB = _bestTgtMeta[_kB];
