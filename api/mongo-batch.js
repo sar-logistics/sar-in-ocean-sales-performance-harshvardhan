@@ -30,6 +30,7 @@ const MAPPING_COLLECTIONS = new Set([
   "mapping_zone_targets",
   "ocean_mapping_sales_targets",
   "ocean_mapping_zone_targets",
+  "test_ocean_mapping",
 ]);
 
 let cachedClient = null;
