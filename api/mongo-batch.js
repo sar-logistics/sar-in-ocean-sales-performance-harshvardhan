@@ -263,7 +263,8 @@ function calculateAirTons(job, cls) {
 }
 
 // ── FINANCIAL-LOCK REVENUE / COST / GP RULE — the single source of truth, applies to ALL LOBs ──
-// "FL Done" = the job's Financial Lock column is not blank. Job Rev Recognition Date plays NO role.
+// "FL Done" = the job's Financial Lock column is not blank, or it is blank but "Financial Unlock Date" is not blank.
+// Job Rev Recognition Date plays NO role.
 //   FL Done:     Revenue = Billed Revenue (C)                 Cost = Posted Cost (G)
 //                GP = Billed Revenue (C) - Posted Cost (G)
 //   FL Not Done: Revenue = MAX(Billed Revenue C, Prov. Rev A)  Cost = MAX(Posted Cost G, Prov. Cost E)
@@ -271,8 +272,10 @@ function calculateAirTons(job, cls) {
 // Both buckets add up to the total Revenue / GP. Cost is computed (it drives GP) but is not displayed.
 function finMetrics(job) {
   const num = v => parseFloat(v || 0) || 0;
-  const fl = job["Financial Lock"];
-  const flDone = fl !== undefined && fl !== null && String(fl).trim() !== "";
+  // FL Done = Financial Lock filled, OR (Financial Lock blank but) Financial Unlock Date filled: a job that was locked and
+  // later unlocked keeps the FL Done figures (user, 23-Dec-2026). Both blank -> FL Not Done.
+  const _filled = v => v !== undefined && v !== null && String(v).trim() !== "";
+  const flDone = _filled(job["Financial Lock"]) || _filled(job["Financial Unlock Date"]);
   const billedRev = num(job["Billed Revenue (C)"]);
   const provRev   = num(job["Provisional Revenue (A)"]);
   const provCost  = num(job["Provisional Cost (E)"]);
@@ -498,7 +501,7 @@ async function _getRLSReps(db, currentUser) {
   return selfSet;
 }
 
-const DEPLOY_TS = "2026-12-14T-ocean-v205-display-name-target";
+const DEPLOY_TS = "2026-12-23T-ocean-v206-fl-unlock-date";
 let salesCache = null;
 let salesCacheTime = 0;
 let salesCacheDeployTs = null;
@@ -770,6 +773,7 @@ async function getDrillRows(db, entity, metric, month, lobsParam) {
           volumeUnit:   job["Volume Unit"]         || "",
           operationLock: job["Operation Lock"]     || "",
           financialLock: job["Financial Lock"]     || "",
+          financialUnlockDate: job["Financial Unlock Date"] || "",
           g: rowGP, r: _fm.revenue, x: _fm.cost, // Financial-Lock rule (finMetrics): GP, revenue and cost all come from one function. x (cost) drives GP but is not displayed anywhere.
           t: parseFloat(job["Container TEU"] || 0) || 0,
           chargeableWeight,
@@ -1029,7 +1033,7 @@ async function computeSalesAggregate(db) {
       "Actual Profit (J=C-G)":1, "Provisional Profit (I=A-E)":1,
       "Billed Revenue (C)":1, "Provisional Revenue (A)":1,
       "Shipment No": 1, "Posted Cost (G)":1, "Provisional Cost (E)":1,
-      "Financial Lock":1, "Operation Lock":1,
+      "Financial Lock":1, "Financial Unlock Date":1, "Operation Lock":1,
       "ETD Loading Port":1, "ETD First Leg of Origin":1, "ETA Discharge":1, "ETA Last Leg of Destination":1,
       "Chargeable Weight":1, "Chargeable Weight Unit":1,
       "Container TEU":1, "Volume":1, "Volume Unit":1, "Cargo Type":1,
@@ -1486,7 +1490,7 @@ async function computeCustomerAggregate(db, dateFrom, dateTo) {
     "Customer": 1, "Billed Revenue (C)": 1,
     "Actual Profit (J=C-G)": 1, "Provisional Profit (I=A-E)": 1,
     "Sales Person": 1,
-    "Financial Lock": 1, "Operation Lock": 1, "Provisional Revenue (A)": 1, "Shipment No": 1, "Posted Cost (G)": 1, "Provisional Cost (E)": 1,
+    "Financial Lock": 1, "Financial Unlock Date": 1, "Operation Lock": 1, "Provisional Revenue (A)": 1, "Shipment No": 1, "Posted Cost (G)": 1, "Provisional Cost (E)": 1,
     "Chargeable Weight": 1, "Chargeable Weight Unit": 1,
     "Container TEU": 1, "Volume": 1, "Volume Unit": 1, "Cargo Type": 1,
     "ETD Loading Port": 1, "ETD First Leg of Origin": 1, "ETA Discharge": 1, "ETA Last Leg of Destination": 1, "Job Date": 1,
@@ -2189,7 +2193,7 @@ async function computeTradelaneAggregate(db) {
   const projection = {
     "Shipment No": 1, "Billed Revenue (C)": 1,
     "Actual Profit (J=C-G)": 1, "Provisional Profit (I=A-E)": 1,
-    "Financial Lock": 1, "Operation Lock": 1, "Provisional Revenue (A)": 1, "Posted Cost (G)": 1, "Provisional Cost (E)": 1,
+    "Financial Lock": 1, "Financial Unlock Date": 1, "Operation Lock": 1, "Provisional Revenue (A)": 1, "Posted Cost (G)": 1, "Provisional Cost (E)": 1,
     "Sales Person": 1, "Chargeable Weight": 1, "Chargeable Weight Unit": 1,
     "Container TEU": 1, "Volume": 1, "Volume Unit": 1, "Cargo Type": 1,
     "ETD Loading Port": 1, "ETD First Leg of Origin": 1, "ETA Discharge": 1, "ETA Last Leg of Destination": 1, "Job Date": 1,
@@ -2430,7 +2434,7 @@ async function computeAgentAggregate(db, dateFrom, dateTo) {
     "Destination Agent": 1, "Origin Agent": 1,
     "Billed Revenue (C)": 1,
     "Actual Profit (J=C-G)": 1, "Provisional Profit (I=A-E)": 1,
-    "Financial Lock": 1, "Operation Lock": 1, "Provisional Revenue (A)": 1, "Shipment No": 1, "Posted Cost (G)": 1, "Provisional Cost (E)": 1,
+    "Financial Lock": 1, "Financial Unlock Date": 1, "Operation Lock": 1, "Provisional Revenue (A)": 1, "Shipment No": 1, "Posted Cost (G)": 1, "Provisional Cost (E)": 1,
     "Sales Person": 1,
     "Chargeable Weight": 1, "Chargeable Weight Unit": 1,
     "Container TEU": 1, "Cargo Type": 1,
@@ -3804,7 +3808,7 @@ module.exports = async function handler(req, res) {
         g: gp, r: rev, x: _fm.cost, gp, revenue: rev,
         salesPerson: job["Sales Person"]||"", jobOwner: job["Job Owner"]||"",
         location: job["Location"]||"", operationLock: job["Operation Lock"]||"",
-        financialLock: job["Financial Lock"]||"",
+        financialLock: job["Financial Lock"]||"", financialUnlockDate: job["Financial Unlock Date"]||"",
         volume: parseFloat(job["Volume"]||0)||0, volumeUnit: job["Volume Unit"]||"",
         chargeableWeight: parseFloat(job["Chargeable Weight"]||0)||0,
         chargeableWeightUnit: job["Chargeable Weight Unit"]||"",
