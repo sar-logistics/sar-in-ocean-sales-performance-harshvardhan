@@ -493,7 +493,7 @@ var SAR_LOGO_URI = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJ0AAABqCAYAAA
 // existing browser caches instantly, even though MongoDB data itself
 // hasn't changed (so the meta-timestamp check alone wouldn't catch it).
 var AR_DEFAULT_GL = ['TPY Receivable','OVR Receivable','LEG Receivable','STN Receivable','DIP Receivable','CGN Receivable'];
-var CACHE_VERSION = 'ocean-v169';
+var CACHE_VERSION = 'ocean-v170';
 
 // ── Ocean Zone→Region map (from Ocean Mapping sheet) ─────────────────────────
 // Used by Regional Manager RLS to filter reps by region.
@@ -11157,22 +11157,22 @@ function drawer(){
       // the grid uses): FL Done -> Billed (C) / Posted (G) / C-G; FL Not Done -> MAX(C,A) / MAX(G,E) / MAX(C,A)-MAX(G,E).
       // Exactly one of each pair is filled per job; Revenue - Cost = GP inside each bucket.
       { k:'revFlDone',     l:'Revenue (FL Done)',     t:'cur', color:'#2563EB', derived:function(s){
-          return String(s.financialLock||'').trim() !== '' ? s.r : null;
+          return _flDone(s) ? s.r : null;
         } },
       { k:'revFlNotDone',  l:'Revenue (FL Not Done)', t:'cur', color:'#2563EB', derived:function(s){
-          return String(s.financialLock||'').trim() === '' ? s.r : null;
+          return !_flDone(s) ? s.r : null;
         } },
       { k:'costFlDone',    l:'Cost (FL Done)',        t:'cur', color:'#DC2626', derived:function(s){
-          return String(s.financialLock||'').trim() !== '' ? s.x : null;
+          return _flDone(s) ? s.x : null;
         } },
       { k:'costFlNotDone', l:'Cost (FL Not Done)',    t:'cur', color:'#DC2626', derived:function(s){
-          return String(s.financialLock||'').trim() === '' ? s.x : null;
+          return !_flDone(s) ? s.x : null;
         } },
       { k:'gpFlDone',      l:'GP (FL Done)',          t:'cur', signed:true, derived:function(s){
-          return String(s.financialLock||'').trim() !== '' ? s.g : null;
+          return _flDone(s) ? s.g : null;
         } },
       { k:'gpFlNotDone',   l:'GP (FL Not Done)',      t:'cur', signed:true, derived:function(s){
-          return String(s.financialLock||'').trim() === '' ? s.g : null;
+          return !_flDone(s) ? s.g : null;
         } },
       { k:'masterNo', l:'Master No.', t:'text' },
       { k:'houseNo', l:'House No.', t:'text' },
@@ -11181,7 +11181,7 @@ function drawer(){
       { k:'carrier', l:'Carrier', t:'text', truncate:130 },
       { k:'gp', l:'GP', t:'cur', signed:true, derived:function(s){ return s.g; } },
       { k:'firstOlStatus', l:'Lock Status', t:'olbadge', derived:function(s){
-          return String(s.financialLock||'').trim() !== '';
+          return _flDone(s);
         } },
       { k:'provRevenue', l:'Provisional Revenue (A)', t:'cur' },
       { k:'billedRevenue', l:'Billed Revenue (C)', t:'cur', color:'#2563EB' },
@@ -11213,6 +11213,7 @@ function drawer(){
       { k:'volumeUnit', l:'Volume Unit', t:'text' },
       { k:'operationLock', l:'Operation Lock', t:'text' },
       { k:'financialLock', l:'Financial Lock', t:'text' },
+      { k:'financialUnlockDate', l:'Financial Unlock Date', t:'text' },
     ];
 
     // Extra columns for tradelane drill only
@@ -11385,7 +11386,7 @@ function drawer(){
       colSums = {};
       var dActualGpSum = 0, dProvGpSum = 0;
       visibleRows.forEach(function(r){
-        var _locked = String(r.financialLock||'').trim() !== '';   // Financial Lock rule, all LOBs
+        var _locked = _flDone(r);   // Financial Lock rule (incl. Financial Unlock Date), all LOBs
         if (_locked) dActualGpSum += (r.g || 0);
         else dProvGpSum += (r.g || 0);
         _activeDrillCols.forEach(function(c){
@@ -12316,6 +12317,11 @@ function getDrillMapping(){
 // A job row belongs to a selected rep when its raw Sales Person (_sp) OR its mapping Display Name (_dn) is in the
 // list. Display names can merge several raw names (e.g. Priyanka Singh + Nomination Sales), so matching on the raw
 // name alone dropped the merged jobs from totals whenever a Rep filter was on (14-Dec-2026).
+// FL Done for a job row: the server's flag (prov = 0) - Financial Lock filled, or blank with a Financial Unlock Date (23-Dec-2026)
+function _flDone(row){
+  if (row.prov === 0 || row.prov === 1) return row.prov === 0;
+  return String(row.financialLock||'').trim() !== '' || String(row.financialUnlockDate||'').trim() !== '';
+}
 function repFilterHit(list, row){
   if (!list || !list.length) return true;
   if (row._sp && list.indexOf(row._sp) > -1) return true;
