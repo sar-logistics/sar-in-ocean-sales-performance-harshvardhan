@@ -502,7 +502,7 @@ async function _getRLSReps(db, currentUser) {
   return selfSet;
 }
 
-const DEPLOY_TS = "2026-12-24T-ocean-v207-test-mapping";
+const DEPLOY_TS = "2026-12-24T-ocean-v208-zone-life";
 let salesCache = null;
 let salesCacheTime = 0;
 let salesCacheDeployTs = null;
@@ -629,6 +629,24 @@ function _rolePeriodAt(RP, key, d) {
     if (len < bestLen) { best = p; bestLen = len; }
   }
   return best;
+}
+// When each zone exists, from the mapping sheet (user, 24-Dec-2026): the earliest "Valid From" to the latest "Valid To" of
+// the zone's rows. A row with a blank date means the zone has no start (or end) limit; a zone whose rows have no dates is
+// live all the time. → { zone: { liveFrom: "YYYY-MM-DD" | null, liveTo: ... | null } }. The page hides a zone outside
+// these dates and gives it no target there (INZ14 until 30 Nov, INZ14A / INZ14B from 1 Dec).
+function _zoneLifeFrom(mappingRows) {
+  const z = {};
+  for (const row of mappingRows) {
+    const zone = String(row["Zone"] || "").trim();
+    if (!zone) continue;
+    const f = _rpDay(_rpCol(row, ["Valid From", "Role From"])), t = _rpDay(_rpCol(row, ["Valid To", "Role To"]));
+    const e = z[zone] || (z[zone] = { from: null, to: null, openFrom: false, openTo: false });
+    if (f === null) e.openFrom = true; else if (e.from === null || f < e.from) e.from = f;
+    if (t === null) e.openTo = true; else if (e.to === null || t > e.to) e.to = t;
+  }
+  const out = {};
+  for (const k of Object.keys(z)) out[k] = { liveFrom: z[k].openFrom ? null : _rpIso(z[k].from), liveTo: z[k].openTo ? null : _rpIso(z[k].to) };
+  return out;
 }
 function _rpIso(day) { return day === null || day === undefined ? null : new Date(day * 86400000).toISOString().slice(0, 10); }
 
@@ -1004,6 +1022,7 @@ async function computeSalesAggregate(db) {
   // Sort oldest→newest so newest rows overwrite old ones for the same rep+FY
   mappingRows.sort((a,b) => new Date(a._insertedAt||0) - new Date(b._insertedAt||0));
   const RP = _rolePeriodsFrom(mappingRows);   // role periods (see _rolePeriodsFrom)
+  const ZONE_LIFE = _zoneLifeFrom(mappingRows);   // when each zone exists (see _zoneLifeFrom)
   const repLookupByFY = { FY26: {}, FY27: {} };
   // Best (highest monthly target) mapping row per Display Name + Zone, remembered while reading the sheet, because
   // rows that share a Display Name overwrite each other in repLookupByFY below (14-Dec-2026).
@@ -1540,6 +1559,8 @@ async function computeSalesAggregate(db) {
         weeklyTarget:  chosenTarget.weeklyTarget  || 0,
         dailyTarget:   chosenTarget.dailyTarget   || 0,
         zonalManager:  chosenTarget.zonalManager  || "",
+        liveFrom: (ZONE_LIFE[rep.zone] || {}).liveFrom || null,   // zone exists from / to (mapping sheet dates)
+        liveTo:   (ZONE_LIFE[rep.zone] || {}).liveTo   || null,
         // Store both FY targets so client can pick correct one
         fy26MonthlyTarget: (fy26Target || {}).monthlyTarget || 0,
         fy26YearlyTarget:  (fy26Target || {}).yearlyTarget  || 0,

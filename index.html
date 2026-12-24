@@ -493,7 +493,7 @@ var SAR_LOGO_URI = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJ0AAABqCAYAAA
 // existing browser caches instantly, even though MongoDB data itself
 // hasn't changed (so the meta-timestamp check alone wouldn't catch it).
 var AR_DEFAULT_GL = ['TPY Receivable','OVR Receivable','LEG Receivable','STN Receivable','DIP Receivable','CGN Receivable'];
-var CACHE_VERSION = 'ocean-v171';
+var CACHE_VERSION = 'ocean-v172';
 
 // ── Ocean Zone→Region map (from Ocean Mapping sheet) ─────────────────────────
 // Used by Regional Manager RLS to filter reps by region.
@@ -2668,7 +2668,7 @@ function model(){
   }
   var tgtGrand  = (_mRole === 'sales rep' || _frNorm)
     ? sum(filteredRepsForModel.map(_repTargetForMonths))
-    : sum(realZones.map(function(z){ return (z.monthlyTarget||0) * idxs.length; }));
+    : sum(realZones.map(function(z){ return sum(idxs.map(function(i){ return _zoneMonthTgt(z, months26[i], z.monthlyTarget||0); })); }));   // only the months the zone exists
   var achGrand  = tgtGrand > 0 ? Math.round(gpGrand / tgtGrand * 100) : 0;
   // Same source as the table's Grand Total (see weekly path above) — keeps the card in lock-step
   // with every filter the table honours (LOB, zone, rep). Falls back to the per-rep arrays only
@@ -2837,6 +2837,18 @@ function grandEntity(){
         }
       }
       return sum(realZones.map(function(z){ return z.monthlyTarget||0; }));
+    })(),
+    // Per month: only the zones that exist that month (mapping sheet dates), prorated for a part month
+    tgtByMonth: (function(){
+      if (state.filterReps && state.filterReps.length > 0) return null;
+      if (!zonesRaw.some(function(z){ return z.liveFrom || z.liveTo; })) return null;
+      var _fz = state.filterZones&&state.filterZones.length>0 ? state.filterZones : null;
+      var _fregT = state.filterRegions&&state.filterRegions.length>0 ? state.filterRegions : null;
+      if (_fregT && !_fz && window._zoneRegionMap) _fz = getZones().filter(function(z){ return _fregT.indexOf(window._zoneRegionMap[z] || '') > -1; });
+      var zs = zonesRaw.filter(function(z){ return z.zone !== 'Cross Sales' && (!_fz || _fz.indexOf(z.zone) > -1); });
+      var out = {};
+      idxs.forEach(function(i){ var m = months26[i]; if (m) out[m] = sum(zs.map(function(z){ return _zoneMonthTgt(z, m, z.monthlyTarget||0); })); });
+      return out;
     })()
   };
 }
@@ -2992,6 +3004,8 @@ function zoneEntity(zoneName){
     fy26YearlyTarget:  zData.fy26YearlyTarget  || 0,
     fy27MonthlyTarget: zData.fy27MonthlyTarget || 0,
     fy27YearlyTarget:  zData.fy27YearlyTarget  || 0,
+    liveFrom:    zData.liveFrom || null,   // the zone exists from / to (mapping sheet dates, see _zoneLive)
+    liveTo:      zData.liveTo   || null,
     joinDate:    null,
     exitDate:    null
   };
@@ -3030,6 +3044,28 @@ function repTgtForView(r){
   }
   // Monthly / Quarterly — return monthly target (per-month proration in dispTgt)
   return r.tgt || 0;
+}
+
+// Zone life (user, 24-Dec-2026): a zone exists from the earliest "Valid From" to the latest "Valid To" of its rows in
+// the mapping sheet (server: _zoneLifeFrom → zone.liveFrom / liveTo; null = no limit). Outside those dates the zone is
+// hidden and has no target (e.g. INZ14 until 30 Nov 2026, INZ14A / INZ14B from 1 Dec 2026); a month it only partly
+// covers gets its target for those days, like a rep's joining / exit date.
+function _zoneMonthTgt(z, m, base){
+  if (!z || !(z.liveFrom || z.liveTo) || !m) return base;
+  var b = monthBounds(m), a = activeDaysInRange(b[0], b[1], z.liveFrom || null, z.liveTo || null);
+  if (a <= 0) return 0;
+  var t = Math.round((new Date(b[1]) - new Date(b[0])) / 86400000) + 1;
+  return a < t ? Math.round(base * a / t) : base;
+}
+// Does the zone exist on any day of the selected range?
+function _zoneLive(zone){
+  var z = zonesRaw.find(function(x){ return x.zone === zone; });
+  if (!z || !(z.liveFrom || z.liveTo)) return true;
+  if (state.reportView === 'Custom' && state.customDateFrom && state.customDateTo)
+    return activeDaysInRange(state.customDateFrom, state.customDateTo, z.liveFrom || null, z.liveTo || null) > 0;
+  var ms = filteredMonthIndices().map(function(i){ return months26[i]; }).filter(Boolean);
+  if (!ms.length) return true;
+  return ms.some(function(m){ var b = monthBounds(m); return activeDaysInRange(b[0], b[1], z.liveFrom || null, z.liveTo || null) > 0; });
 }
 
 // Zone target for view — always from mapping_zone_targets, never summed from reps
@@ -3157,6 +3193,7 @@ function entities(){
   var _showGrand = _role !== 'zonal manager' && _role !== 'sales rep';
   var list = _showGrand ? [grandEntity()] : [];
   getZones().forEach(function(z){
+    if (!_zoneLive(z)) return;   // the zone didn't exist in the selected range (mapping sheet dates)
     if (_role !== 'sales rep') list.push(zoneEntity(z));
     var isCollapsed = window._incForceOpen ? false : (currentUser&&(currentUser.role||'').toLowerCase().trim()==='sales rep') ? false : state.zoneOpen[z] === false; // default open unless explicitly collapsed
     if (!isCollapsed) {
@@ -10627,9 +10664,11 @@ function tableRows(){
               ? (e.fy26MonthlyTarget || e.tgt)
               : (e.fy27MonthlyTarget || e.tgt);
           }
-          if (e.joinDate || e.exitDate) {
+          if (e.tgtByMonth && e.tgtByMonth[m] !== undefined) return e.tgtByMonth[m];   // Grand Total: live zones only
+          var _jd = e.joinDate || e.liveFrom || null, _xd = e.exitDate || e.liveTo || null;   // a zone: its live dates
+          if (_jd || _xd) {
             var bounds = monthBounds(m);
-            var active = activeDaysInRange(bounds[0], bounds[1], e.joinDate||null, e.exitDate||null);
+            var active = activeDaysInRange(bounds[0], bounds[1], _jd, _xd);
             if (active <= 0) return 0;
             var total = Math.round((new Date(bounds[1])-new Date(bounds[0]))/86400000)+1;
             return active < total ? Math.round(monthTgt * active / total) : monthTgt;
@@ -10655,8 +10694,8 @@ function tableRows(){
       dispLcl  = e.lcl  || e.gp.map(function(){ return 0; });
       dispTgt  = e.gp.map(function(_, ci){
         var v = state.reportView;
-        var join = e.joinDate || null;
-        var exit = e.exitDate || null;
+        var join = e.joinDate || e.liveFrom || null;   // a zone: the dates it exists (mapping sheet)
+        var exit = e.exitDate || e.liveTo   || null;
 
         // Ocean: use USD targets when currency is USD, convert at state.rate
         var _isUSD = state.currency === 'USD';
@@ -10678,6 +10717,7 @@ function tableRows(){
         if (v === 'Monthly' || v === 'Quarterly') {
           // Per month column — prorate by join/exit if rep wasn't active all month
           var m = filteredMonths()[ci];
+          if (e.tgtByMonth && m && e.tgtByMonth[m] !== undefined) return e.tgtByMonth[m];   // Grand Total: live zones only
           // For zone entities — pick FY-appropriate monthly target per column
           var _fy26MsCol = {'Apr-25':1,'May-25':1,'Jun-25':1,'Jul-25':1,'Aug-25':1,'Sep-25':1,'Oct-25':1,'Nov-25':1,'Dec-25':1,'Jan-26':1,'Feb-26':1,'Mar-26':1};
           var colMonthlyTgt = (isZone && !isGrand && m)
