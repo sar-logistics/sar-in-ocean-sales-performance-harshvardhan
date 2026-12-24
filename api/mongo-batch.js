@@ -502,7 +502,7 @@ async function _getRLSReps(db, currentUser) {
   return selfSet;
 }
 
-const DEPLOY_TS = "2026-12-23T-ocean-v206-fl-unlock-date";
+const DEPLOY_TS = "2026-12-24T-ocean-v207-test-mapping";
 let salesCache = null;
 let salesCacheTime = 0;
 let salesCacheDeployTs = null;
@@ -657,7 +657,7 @@ async function getDrillRows(db, entity, metric, month, lobsParam) {
     // Build drill rows cache from scratch (same DB pass as aggregate)
     const t0 = Date.now();
     // Ocean: use ocean_mapping_sales_targets, fallback to mapping_sales_targets
-    let mappingRows = await db.collection("ocean_mapping_sales_targets").find({}).toArray();
+    let mappingRows = await db.collection(await _oceanMappingColl(db)).find({}).toArray();
     if (!mappingRows || mappingRows.length === 0) {
       mappingRows = await db.collection("mapping_sales_targets").find({}).toArray();
     }
@@ -2797,7 +2797,7 @@ async function _ensurePendencyCache(db, force) {
 
 // Single-pass: loads mapping + all job collections ONCE, builds OL and FL simultaneously
 async function computeBothPendency(db) {
-  const mappingRows = await db.collection("ocean_mapping_sales_targets").find(
+  const mappingRows = await db.collection(await _oceanMappingColl(db)).find(
     {}, { projection: { "Sales Rep Name": 1, "Display Name": 1, "Zone": 1, "_fy": 1 } }
   ).toArray();
 
@@ -3009,10 +3009,18 @@ async function computeBothPendency(db) {
 }
 
 
+// Staging (Vercel preview) reads the test mapping sheet ("test_ocean_mapping") when it has rows, so mapping changes
+// can be tried without touching the real sheet; production always reads the real one (24-Dec-2026).
+async function _oceanMappingColl(db) {
+  if (process.env.VERCEL_ENV === "production") return "ocean_mapping_sales_targets";
+  try { if (await db.collection("test_ocean_mapping").findOne({}, { projection: { _id: 1 } })) return "test_ocean_mapping"; } catch (e) {}
+  return "ocean_mapping_sales_targets";
+}
+
 // Helper: get correct mapping collection for Ocean dashboard
 async function _getOceanMappingRows(db, projection) {
   const proj = projection || {};
-  let rows = await db.collection("ocean_mapping_sales_targets").find({}, Object.keys(proj).length ? {projection:proj} : {}).toArray();
+  let rows = await db.collection(await _oceanMappingColl(db)).find({}, Object.keys(proj).length ? {projection:proj} : {}).toArray();
   if (!rows || rows.length === 0) {
     rows = await db.collection("mapping_sales_targets").find({}, Object.keys(proj).length ? {projection:proj} : {}).toArray();
   }
@@ -3347,7 +3355,7 @@ module.exports = async function handler(req, res) {
           problems.push("Zone " + a.zone + " has two zonal managers at the same time: " + nm(a) + " and " + nm(b));
         if (a.key === b.key && a.split) problems.push(nm(a) + ": two periods overlap (" + a.zone + " / " + b.zone + ")");
       }
-      return res.status(200).json({ success: true, rows: rows.length, columns: cols, roles, problems, periods });
+      return res.status(200).json({ success: true, source: await _oceanMappingColl(db), rows: rows.length, columns: cols, roles, problems, periods });
     }
 
     if (action === "meta") {

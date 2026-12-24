@@ -91,7 +91,8 @@ function arAlias(salesPerson) {
 // lookup the rest of the dashboard uses (FY27 row preferred; a zone of
 // "Unassigned" doesn't count). Not on the mapping → zone "Cross Sales".
 async function loadRepLookup(db) {
-  let mappingRows = await db.collection("ocean_mapping_sales_targets").find({}).toArray();
+  // staging reads the test mapping sheet when it has rows (see _oceanMappingColl in mongo-batch.js)
+  let mappingRows = await db.collection(process.env.VERCEL_ENV !== "production" && await db.collection("test_ocean_mapping").findOne({}, { projection: { _id: 1 } }) ? "test_ocean_mapping" : "ocean_mapping_sales_targets").find({}).toArray();
   if (!mappingRows || mappingRows.length === 0) {
     mappingRows = await db.collection("mapping_sales_targets").find({}).toArray();
   }
