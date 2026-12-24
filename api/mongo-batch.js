@@ -3363,6 +3363,7 @@ module.exports = async function handler(req, res) {
       rows.forEach((r) => { const fy = r._fy || "none"; cols[fy] = cols[fy] || {}; Object.keys(r).forEach((k) => { if (k.charAt(0) !== "_") { const v = r[k]; cols[fy][k] = (cols[fy][k] || 0) + (v !== undefined && v !== null && String(v).trim() !== "" ? 1 : 0); } }); });
       const RP = _rolePeriodsFrom(rows);
       const periods = Array.from(RP.byRow.values()).map((p) => ({ person: String(p.row["Display Name"] || p.row["Sales Rep Name"] || "").trim(),
+        salesRepName: String(p.row["Sales Rep Name"] || "").trim(), pushedAt: p.row._insertedAt || null,
         row: p.displayName, role: p.role, zone: p.zone, from: _rpIso(p.from), to: _rpIso(p.to), fy: p.row._fy || null,
         rawFrom: _rpCol(p.row, ["Valid From", "Role From"]), rawTo: _rpCol(p.row, ["Valid To", "Role To"]), note: p.row["Change Note"] || null }));
       const roles = {}; rows.forEach((r) => { const v = String(r["Role"] || "").trim(); if (v) roles[v] = (roles[v] || 0) + 1; });
