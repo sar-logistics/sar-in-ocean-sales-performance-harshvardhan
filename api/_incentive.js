@@ -342,8 +342,8 @@ async function incentiveRunSave(db, body) {
   }
 
   // 3. Per rep: the base paid on = paid GP; fees 15% of it (when positive); final = what is left.
-  //    rules.surplusBar (runs from 26-Nov-2026): incentive = rate × (final − bar × GP Target), bar = 75% at
-  //    75–99.99% GP%, 100% at 100%+; 0 or negative pays nothing. Without it (older runs): rate × final.
+  //    rules.surplusBar (runs from 26-Nov-2026): incentive = rate × (final − bar × GP Target), bar = t1 at
+  //    75–99.99% GP%, t2 at 100%+ (75% / 100% until 25-Dec-2026, 75% / 75% since); 0 or negative pays nothing. Without it (older runs): rate × final.
   const repsOut = Object.values(repInfo).map((x) => {
     for (const p of PARTS) {
       const P = x[p];
@@ -766,5 +766,17 @@ async function incentiveRedoRuns(db, fromQuarter, why) {
   return out;
 }
 
-module.exports = { incentiveOutstanding, incentiveHeld, incentiveRunSave, incentiveRuns, incentiveRun, incentiveShipment, incentiveRunDelete, incentiveAccess, incentiveAccessSave,
+// Saved payout runs made under an older bar rule (rules.surplusBar differs from the page's INC_SURPLUS_BAR) are redone,
+// from the earliest such quarter on (user, 25-Dec-2026: the bar is 75% of GP Target always, for every quarter). Runs
+// from before the surplus rule (no surplusBar) are left alone. Called by the nightly job; only this environment's runs.
+async function incentiveRedoIfRulesChanged(db) {
+  const cur = JSON.stringify(require("./_incentive_engine").currentRules().surplusBar || null);
+  const envQ = lockEnv() === "production" ? "production" : { $ne: "production" };
+  const runs = await db.collection(RUNS).find({ superseded: { $ne: true }, env: envQ }, { projection: { quarter: 1, rules: 1 } }).toArray();
+  const old = runs.filter((r) => r.rules && r.rules.surplusBar && JSON.stringify(r.rules.surplusBar) !== cur).map((r) => r.quarter).sort();
+  if (!old.length) return null;
+  return { quarters: Array.from(new Set(old)), redo: await incentiveRedoRuns(db, old[0], "Bar rule changed to " + cur) };
+}
+
+module.exports = { incentiveRedoIfRulesChanged, incentiveOutstanding, incentiveHeld, incentiveRunSave, incentiveRuns, incentiveRun, incentiveShipment, incentiveRunDelete, incentiveAccess, incentiveAccessSave,
   incentiveLock, incentiveLockState, incentiveDueQuarters, incentiveHeldShips, incentiveSnapshotFreeze, incentiveSnapshotPart, incentiveSnapshotDelete, incentiveSnapshotAdopt, incentiveSnapshotIntFix, incentiveRunRestore, incentiveRunFromSnapshot, incentiveTargets, incentiveTargetSave, incentiveRedoRuns, INC_LOCK };

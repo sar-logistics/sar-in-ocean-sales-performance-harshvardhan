@@ -6,7 +6,7 @@
 const { MongoClient } = require("mongodb");
 const { arPush, arGet, arBucketsGet, arBucketsSave, arDetail } = require("./_ar");
 const { incentiveOutstanding, incentiveHeld, incentiveRunSave, incentiveRuns, incentiveRun, incentiveShipment, incentiveRunDelete, incentiveAccess, incentiveAccessSave,
-  incentiveLock, incentiveLockState, incentiveDueQuarters, incentiveHeldShips, incentiveSnapshotFreeze, incentiveSnapshotPart, incentiveSnapshotDelete, incentiveSnapshotAdopt, incentiveSnapshotIntFix, incentiveRunRestore, incentiveRunFromSnapshot, incentiveTargets, incentiveTargetSave } = require("./_incentive");
+  incentiveLock, incentiveLockState, incentiveDueQuarters, incentiveHeldShips, incentiveSnapshotFreeze, incentiveSnapshotPart, incentiveSnapshotDelete, incentiveSnapshotAdopt, incentiveSnapshotIntFix, incentiveRunRestore, incentiveRunFromSnapshot, incentiveTargets, incentiveTargetSave, incentiveRedoIfRulesChanged } = require("./_incentive");
 
 const MONGO_URI = process.env.MONGO_URI;
 const DB_NAME   = "sar-in-air-sales";  // Option B: same DB as Air, Ocean dashboard filters differently
@@ -502,7 +502,7 @@ async function _getRLSReps(db, currentUser) {
   return selfSet;
 }
 
-const DEPLOY_TS = "2026-12-24T-ocean-v208-zone-life";
+const DEPLOY_TS = "2026-12-25T-ocean-v209-bar-75";
 let salesCache = null;
 let salesCacheTime = 0;
 let salesCacheDeployTs = null;
@@ -3218,7 +3218,10 @@ module.exports = async function handler(req, res) {
         } catch (e) { out.run = { success: false, error: e.message || String(e) }; results.push(out); break; }
         results.push(out);
       }
-      return res.status(200).json({ success: true, env: process.env.VERCEL_ENV || "local", checkedAt: new Date(), results });
+      // Runs saved under an older bar rule are redone with the current one (see incentiveRedoIfRulesChanged)
+      let rulesRedo = null;
+      try { rulesRedo = await incentiveRedoIfRulesChanged(db); } catch (e) { rulesRedo = { success: false, error: e.message || String(e) }; }
+      return res.status(200).json({ success: true, env: process.env.VERCEL_ENV || "local", checkedAt: new Date(), results, rulesRedo });
     }
     // Read-only: work the frozen quarter's run out on the server without saving it (checks the server calculation)
     if (action === "incentiveRunCheck") {

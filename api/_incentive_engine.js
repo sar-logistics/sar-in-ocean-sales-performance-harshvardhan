@@ -87,4 +87,11 @@ function buildRunFromFrozen(st, parts, held) {
   }
 }
 
-module.exports = { buildRunFromFrozen };
+// The page's current pay rules that a saved run records (rules.surplusBar), so a run made under an older rule can be
+// spotted and redone (user, 25-Dec-2026: bar 75% always)
+function currentRules() {
+  const ctx = engine();
+  return { surplusBar: vm.runInContext("_incSurplusOn() ? JSON.parse(JSON.stringify(INC_SURPLUS_BAR)) : null", ctx) };
+}
+
+module.exports = { buildRunFromFrozen, currentRules };

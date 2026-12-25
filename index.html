@@ -493,7 +493,7 @@ var SAR_LOGO_URI = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJ0AAABqCAYAAA
 // existing browser caches instantly, even though MongoDB data itself
 // hasn't changed (so the meta-timestamp check alone wouldn't catch it).
 var AR_DEFAULT_GL = ['TPY Receivable','OVR Receivable','LEG Receivable','STN Receivable','DIP Receivable','CGN Receivable'];
-var CACHE_VERSION = 'ocean-v172';
+var CACHE_VERSION = 'ocean-v173';
 
 // ── Ocean Zone→Region map (from Ocean Mapping sheet) ─────────────────────────
 // Used by Regional Manager RLS to filter reps by region.
@@ -6276,11 +6276,14 @@ function _incSegMgr(){
 var INC_RATES = { sales:{ t1:3, t2:7 }, zm:{ t1:2, t2:3 } };
 function _incRate(level, gp, tgt){ var R = INC_RATES[level]; return R && tgt > 0 ? (gp / tgt >= 1 ? R.t2 : R.t1) : null; }
 // Sales reps (user 26-Nov-2026, Incentive Demo first, then everywhere): the rate is paid on the SURPLUS, not on
-// Final GP. Surplus = Final GP after Deductions − the bar: 75% of GP Target at 75–99.99%, 100% of GP Target at 100%+.
+// Final GP. Surplus = Final GP after Deductions − the bar: 75% of GP Target, whatever the GP% (user, 25-Dec-2026: it used
+// to be 75% at 75–99.99% and 100% at 100%+; now 75% for every quarter, Q1 FY27 included).
 // 0 or negative → no incentive. Zonal managers: rate on the zone's Final GP, with no management fees.
 // Also applied by the server's payout runs (api/_incentive.js, rules.surplusBar).
-var INC_SURPLUS_BAR = { t1:0.75, t2:1 };
+var INC_SURPLUS_BAR = { t1:0.75, t2:0.75 };   // bar at 75–99.99% GP% (t1) and at 100%+ (t2), share of GP Target
 function _incSurplusOn(){ return true; }
+function _incBarPct(gp, tgt){ return Math.round((gp / tgt >= 1 ? INC_SURPLUS_BAR.t2 : INC_SURPLUS_BAR.t1) * 100); }
+function _incBarText(){ var a = Math.round(INC_SURPLUS_BAR.t1 * 100), b = Math.round(INC_SURPLUS_BAR.t2 * 100); return a === b ? a + '%' : a + '% / ' + b + '%'; }
 var INC_MIN_ACHV = 75;        // Outstanding GP, fees and everything after them only apply from this ACHV % (GP ÷ GP Target)
 var INC_CORE_LOBS = ['SEA EXPORT', 'SEA IMPORT']; // Core; every other LOB is Cross
 // GP taken off before fees, once the target is met. A job counts under the first reason that fits, so the
@@ -6853,8 +6856,8 @@ function _incentivePageInner(foldQ, pre){
         sur: surC, surT: surT,
         bar: sur ? gp.map(function(g, i){ return okC[i] ? barOf(g, e.tgt[i]) : null; }) : null, barT: sur && okT ? barOf(sum(gp), sum(e.tgt)) : null,
         // which bar applies (75 or 100, % of Target GP), per column and for the total
-        barPct: sur ? gp.map(function(g, i){ return okC[i] && e.tgt[i] > 0 ? (g / e.tgt[i] >= 1 ? 100 : 75) : null; }) : null,
-        barPctT: sur && okT && sum(e.tgt) > 0 ? (sum(gp) / sum(e.tgt) >= 1 ? 100 : 75) : null,
+        barPct: sur ? gp.map(function(g, i){ return okC[i] && e.tgt[i] > 0 ? _incBarPct(g, e.tgt[i]) : null; }) : null,
+        barPctT: sur && okT && sum(e.tgt) > 0 ? _incBarPct(sum(gp), sum(e.tgt)) : null,
         inc: net.map(function(g, i){ return okC[i] ? (sur ? payOf(surC[i], rate[i]) : incOf(g, rate[i])) : null; }), incT: okT ? (sur ? payOf(surT, rateT) : incOf(N, rateT)) : null,
         gp: gp, ach: ach, achT: achT, elig: ach.map(yn), eligT: yn(achT),
         rm: rm, rmT: rmT, ships: ships, all: gate(all), allT: gateT(all), shipsAll: shipsAll,
@@ -6955,7 +6958,7 @@ function _incentivePageInner(foldQ, pre){
     // (= the surplus the rate is paid on). Bar label: the % that applies, 75% when not eligible, both only if the
     // quarters differ.
     var bp = P.surplus ? (P.barPct || []).concat([P.barPctT]).filter(function(v){ return v != null; }) : [];
-    var bpL = !bp.length ? '75%' : bp.every(function(v){ return v === bp[0]; }) ? bp[0] + '%' : '75% / 100%';
+    var bpL = !bp.length ? '75%' : bp.every(function(v){ return v === bp[0]; }) ? bp[0] + '%' : _incBarText();
     rows.push({ label:'Final GP after Deductions', type:'cur', color:'#0B7A4B', bold:true, primary:true, shade:true, vals:P.surplus ? P.sur : P.amt, total:P.surplus ? P.surT : P.amtT, toggle:'A:' + gk, open:aOpen });
     if (aOpen) rows = rows.concat(INC_RM.map(function(r){
       return { label:r.label, sub:true, ded:true, type:'cur', color:'#475569', vals:P.rm[r.k], total:P.rmT[r.k], drill:ent.drillCells, rm:r.k, part:part, note:ships(P.ships[r.k]) };
@@ -8056,12 +8059,12 @@ function incSummaryPage(){
     var brk = ks.map(function(k){
       var P = r.parts[k];
       if (!P.elig) return kv(partLabel(k), '<span style="font-family:\'DM Sans\',sans-serif;color:'+MUTED+';white-space:normal;">Not eligible: '+why(k)+'</span>');
-      return (P.surplus ? kv(partLabel(k)+' bar ('+(P.rate === RT.t2 ? '100' : '75')+'% of target)', P.bar == null ? '–' : fmtCur(P.bar))
+      return (P.surplus ? kv(partLabel(k)+' bar ('+Math.round((P.rate === RT.t2 ? INC_SURPLUS_BAR.t2 : INC_SURPLUS_BAR.t1) * 100)+'% of target)', P.bar == null ? '–' : fmtCur(P.bar))
           + kv(partLabel(k)+' surplus (Final GP − bar)', P.sur == null ? '–' : fmtCur(P.sur), P.sur != null && P.sur <= 0 ? '#DC2626' : null) : '')
         + kv(partLabel(k)+' rate', P.rate == null ? '–' : P.unit ? '₹'+P.rate.toLocaleString('en-IN')+' per '+P.unit : P.rate+'%') + kv(partLabel(k)+' incentive', money(P.inc), PURPLE);
     }).join('') + '<div style="font-size:10.5px;color:'+MUTED+';margin-top:6px;">'
       + (ks.indexOf('core') > -1 || !_incUnitOn() ? (Z ? 'ZM rates' : 'Rates')+': '+RT.t1+'% at 75–99.99% GP%, '+RT.t2+'% at 100% or more'
-        + (!Z && _incSurplusOn() ? ', paid on the surplus over 75% / 100% of target (0 if none)' : '') + (two && _incUnitOn() ? '. ' : '') : '')
+        + (!Z && _incSurplusOn() ? ', paid on the surplus over '+_incBarText()+' of target (0 if none)' : '') + (two && _incUnitOn() ? '. ' : '') : '')
       + ks.filter(function(k){ return r.parts[k].unit; }).map(function(k){ var U = INC_UNIT_PARTS[k]; return U.label+': '+INC_UNIT_MIN_ACHV+'% GP% to qualify, ₹'+U.per.toLocaleString('en-IN')+' per '+U.unit; }).join('. ')+'</div>';
     var fin = ks.map(function(k){
       var P = r.parts[k];
