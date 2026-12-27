@@ -493,7 +493,7 @@ var SAR_LOGO_URI = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJ0AAABqCAYAAA
 // existing browser caches instantly, even though MongoDB data itself
 // hasn't changed (so the meta-timestamp check alone wouldn't catch it).
 var AR_DEFAULT_GL = ['TPY Receivable','OVR Receivable','LEG Receivable','STN Receivable','DIP Receivable','CGN Receivable'];
-var CACHE_VERSION = 'ocean-v174';
+var CACHE_VERSION = 'ocean-v175';
 
 // ── Ocean Zone→Region map (from Ocean Mapping sheet) ─────────────────────────
 // Used by Regional Manager RLS to filter reps by region.
@@ -6656,7 +6656,7 @@ function _incentivePageMain(){
 }
 function _incentivePageInner(foldQ, pre, folded){
   // one quarter: a zone created inside it counts in its parent zone for this quarter (see _incZoneFold)
-  if (!pre && !folded && _incQuarterBounds(filteredMonths())) return _incZoneFold(filteredMonths(), function(){ return _incentivePageInner(foldQ, pre, true); });
+  if (!pre && !folded && _incQuarterBounds(filteredMonths())) return _incZoneFold(filteredMonths(), function(){ return _incentivePageInner(foldQ, pre, true); }, true);
   var idxs = filteredMonthIndices();
   function spinner(msg){
     return '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:80px;gap:14px;"><div class="login-spinner" style="width:36px;height:36px;border-width:3px;"></div><div style="font-size:13px;color:#9AAFC8;font-weight:500;">'+msg+'</div></div>';
@@ -7230,6 +7230,7 @@ function _incWithData(F, fn){
                zr:window._zoneRegionMap, dm:_drillMapping, dc:_drillResultCache, lf:_lobDataFetched,
                za:_zoneAgg, zk:_zoneAggKey, zf:_zoneAggRowsRef };
   _incWithData.active = F;
+  _incWithData.live = { zones:keep.z, reps:keep.ro };   // today's data, for the zone dates (see _incZoneFold)
   try {
     repsRawOriginal = F.repsRawOriginal; zonesRaw = F.zonesRaw; months26 = F.months26;
     incOutRefs = F.incOutRefs; incLateRefs = F.incLateRefs; incOutMeta = F.incOutMeta;
@@ -7246,7 +7247,7 @@ function _incWithData(F, fn){
     window._zoneRegionMap = keep.zr; _drillMapping = keep.dm; _drillResultCache = keep.dc; _lobDataFetched = keep.lf;
     _zoneAgg = keep.za; _zoneAggKey = keep.zk; _zoneAggRowsRef = keep.zf;
     computeFilteredRepsRaw();
-    _incWithData.active = null;
+    _incWithData.active = null; _incWithData.live = null;
   }
 }
 // A zone created inside a quarter (user, 27-Dec-2026): e.g. zone 6 splits into 6 and 6A on 1 Nov, or INZ14 into 14A /
@@ -7263,14 +7264,35 @@ function _incQuarterBounds(months){
   var b = String(months[0]).split('-'), mi = MONTH_NAME_TO_IDX[b[0]], yy = 2000 + parseInt(b[1], 10), s0 = mi - (mi % 3);
   return { q0:Date.UTC(yy, s0, 1) / 86400000, q1:Date.UTC(yy, s0 + 3, 0) / 86400000 };
 }
-function _incZoneFold(months, fn){
+// display (the Calculation / Summary pages only, never a payout run, user 27-Dec-2026): a zone that today's mapping
+// says didn't exist yet in the quarter (starts after it ends) is shown inside its parent too. That's how a quarter
+// frozen before the zone dates were in the sheet (Q1 FY27: INZ06A) shows INZ06A's reps, GP and jobs inside INZ06, on
+// the same frozen data; the saved payout run is not redone.
+function _incZoneFold(months, fn, display){
   var Q = _incQuarterBounds(months);
   if (!Q || _incZoneFold.active) return fn();
   var day = _incDayNo, src = repsRawOriginal || [];
   var newZ = (zonesRaw || []).filter(function(z){ var f = day(z.liveFrom); return f !== null && f > Q.q0 && f <= Q.q1; });
-  if (!newZ.length) return fn();
   var isNew = {}; newZ.forEach(function(z){ isNew[z.zone] = true; });
   var parentOf = {};
+  if (display) {
+    var L = _incWithData.live || { zones:zonesRaw, reps:repsRawOriginal }, here = {};
+    (zonesRaw || []).forEach(function(z){ here[z.zone] = true; });
+    (L.zones || []).forEach(function(z){
+      var f = day(z.liveFrom);
+      if (f === null || f <= Q.q1 || !here[z.zone] || isNew[z.zone]) return;
+      var votes = {};
+      (L.reps || []).forEach(function(r){
+        if (r.zone !== z.zone || !r.person) return;
+        var prev = null;
+        (L.reps || []).forEach(function(o){ var t = day(o.segTo); if (o === r || o.person !== r.person || o.zone === z.zone || t === null || t >= f) return; if (!prev || t > day(prev.segTo)) prev = o; });
+        if (prev) votes[prev.zone] = (votes[prev.zone] || 0) + 1;
+      });
+      var best = null; Object.keys(votes).forEach(function(k){ if (best === null || votes[k] > votes[best]) best = k; });
+      if (best && here[best]) { isNew[z.zone] = true; parentOf[z.zone] = best; }
+    });
+  }
+  if (!Object.keys(isNew).length) return fn();
   newZ.forEach(function(z){
     var f = day(z.liveFrom), votes = {};
     src.forEach(function(r){
@@ -7315,7 +7337,7 @@ function _incZoneFold(months, fn){
     if (!isNew[r.zone]) return;
     var P = parentOf[r.zone];
     if (!P) return;
-    var cands = src.filter(function(o){ return o.zone === P && o.person && o.person === r.person; });
+    var cands = src.filter(function(o){ return o.zone === P && ((o.person && o.person === r.person) || o.name === r.name); });
     var t = cands.filter(function(o){ return o.segRole === r.segRole; })[0] || cands[0];
     if (t) { merge(cp(t), r); drop.add(r); rename[r.name] = t.name; return; }
     var c = cp(r); c.zone = P;
