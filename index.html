@@ -493,7 +493,7 @@ var SAR_LOGO_URI = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJ0AAABqCAYAAA
 // existing browser caches instantly, even though MongoDB data itself
 // hasn't changed (so the meta-timestamp check alone wouldn't catch it).
 var AR_DEFAULT_GL = ['TPY Receivable','OVR Receivable','LEG Receivable','STN Receivable','DIP Receivable','CGN Receivable'];
-var CACHE_VERSION = 'ocean-v173';
+var CACHE_VERSION = 'ocean-v174';
 
 // ── Ocean Zone→Region map (from Ocean Mapping sheet) ─────────────────────────
 // Used by Regional Manager RLS to filter reps by region.
@@ -6654,7 +6654,9 @@ function _incentivePageMain(){
     return _incTabs() + _incWithData(_incFrozenFor(lastQ.key), function(){ return _incentivePageInner(true, _incMergeQuarters(ms, all4)); });
   } finally { window._incYearSel = ''; }
 }
-function _incentivePageInner(foldQ, pre){
+function _incentivePageInner(foldQ, pre, folded){
+  // one quarter: a zone created inside it counts in its parent zone for this quarter (see _incZoneFold)
+  if (!pre && !folded && _incQuarterBounds(filteredMonths())) return _incZoneFold(filteredMonths(), function(){ return _incentivePageInner(foldQ, pre, true); });
   var idxs = filteredMonthIndices();
   function spinner(msg){
     return '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:80px;gap:14px;"><div class="login-spinner" style="width:36px;height:36px;border-width:3px;"></div><div style="font-size:13px;color:#9AAFC8;font-weight:500;">'+msg+'</div></div>';
@@ -7245,6 +7247,110 @@ function _incWithData(F, fn){
     _zoneAgg = keep.za; _zoneAggKey = keep.zk; _zoneAggRowsRef = keep.zf;
     computeFilteredRepsRaw();
     _incWithData.active = null;
+  }
+}
+// A zone created inside a quarter (user, 27-Dec-2026): e.g. zone 6 splits into 6 and 6A on 1 Nov, or INZ14 into 14A /
+// 14B. For Incentive, the quarter it starts in ignores the split: the new zone's GP counts in the zone its people came
+// from (the parent), the parent's ZM is paid on the whole quarter against the parent's target, and a rep who moved has
+// one row under the parent for the quarter (both rows' GP, the larger target, the whole quarter). The new zone is paid
+// on its own from the next quarter. A zone starting on the quarter's first day isn't "inside" it. A new zone whose
+// people came from nowhere (no parent) gets no ZM incentive that quarter. Sales Performance still shows the real dates.
+// The parent = the zone most of the new zone's people were in just before (role periods: person, segFrom / segTo).
+function _incQuarterBounds(months){
+  if (!months || !months.length) return null;
+  function qk(m){ var b = String(m).split('-'), mi = MONTH_NAME_TO_IDX[b[0]]; return mi === undefined ? null : b[1] + '-' + Math.floor(mi / 3); }
+  var k = qk(months[0]); if (k === null || !months.every(function(m){ return qk(m) === k; })) return null;
+  var b = String(months[0]).split('-'), mi = MONTH_NAME_TO_IDX[b[0]], yy = 2000 + parseInt(b[1], 10), s0 = mi - (mi % 3);
+  return { q0:Date.UTC(yy, s0, 1) / 86400000, q1:Date.UTC(yy, s0 + 3, 0) / 86400000 };
+}
+function _incZoneFold(months, fn){
+  var Q = _incQuarterBounds(months);
+  if (!Q || _incZoneFold.active) return fn();
+  var day = _incDayNo, src = repsRawOriginal || [];
+  var newZ = (zonesRaw || []).filter(function(z){ var f = day(z.liveFrom); return f !== null && f > Q.q0 && f <= Q.q1; });
+  if (!newZ.length) return fn();
+  var isNew = {}; newZ.forEach(function(z){ isNew[z.zone] = true; });
+  var parentOf = {};
+  newZ.forEach(function(z){
+    var f = day(z.liveFrom), votes = {};
+    src.forEach(function(r){
+      if (r.zone !== z.zone || !r.person) return;
+      var prev = null;
+      src.forEach(function(o){
+        var t = day(o.segTo);
+        if (o === r || o.person !== r.person || o.zone === z.zone || isNew[o.zone] || t === null || t >= f) return;
+        if (!prev || t > day(prev.segTo)) prev = o;
+      });
+      if (prev) votes[prev.zone] = (votes[prev.zone] || 0) + 1;
+    });
+    var best = null; Object.keys(votes).forEach(function(k){ if (best === null || votes[k] > votes[best]) best = k; });
+    parentOf[z.zone] = best;   // null: no parent
+  });
+  var ARR = ['gp', 'gpProv', 'gpActual', 'ship', 'tons', 'teu', 'lcl', 'rev', 'revBilled', 'revProv', 'tank'];
+  var TGT = ['tgt', 'weeklyTgt', 'yearlyTgt', 'dailyTgt', 'tgtUSD', 'weeklyTgtUSD', 'yearlyTgtUSD', 'dailyTgtUSD', 'fy26YearlyTgt', 'fy27YearlyTgt'];
+  var copies = new Map(), drop = new Set(), rename = {};
+  function cp(r){
+    if (copies.has(r)) return copies.get(r);
+    var c = Object.assign({}, r);
+    ARR.forEach(function(k){ if (Array.isArray(r[k])) c[k] = r[k].slice(); });
+    if (r.lobData) c.lobData = JSON.parse(JSON.stringify(r.lobData));
+    copies.set(r, c); return c;
+  }
+  function lo(a, b){ return !a || !b ? null : (a < b ? a : b); }
+  function hi(a, b){ return !a || !b ? null : (a > b ? a : b); }
+  function merge(t, r){
+    ARR.forEach(function(k){ if (!Array.isArray(r[k])) return; if (!Array.isArray(t[k])) t[k] = r[k].map(function(){ return 0; }); r[k].forEach(function(v, i){ t[k][i] = (t[k][i] || 0) + (v || 0); }); });
+    Object.keys(r.lobData || {}).forEach(function(lob){
+      var T = (t.lobData = t.lobData || {})[lob] = (t.lobData[lob] || {});
+      Object.keys(r.lobData[lob] || {}).forEach(function(m){
+        var A = T[m] = T[m] || {}, B = r.lobData[lob][m] || {};
+        Object.keys(B).forEach(function(k){ if (typeof B[k] === 'number') A[k] = (A[k] || 0) + B[k]; });
+      });
+    });
+    if ((r.tgt || 0) > (t.tgt || 0)) TGT.forEach(function(k){ if (r[k] !== undefined) t[k] = r[k]; });
+    t.joinDate = lo(t.joinDate, r.joinDate); t.exitDate = hi(t.exitDate, r.exitDate);
+    t.segFrom = lo(t.segFrom, r.segFrom); t.segTo = hi(t.segTo, r.segTo);
+  }
+  src.forEach(function(r){
+    if (!isNew[r.zone]) return;
+    var P = parentOf[r.zone];
+    if (!P) return;
+    var cands = src.filter(function(o){ return o.zone === P && o.person && o.person === r.person; });
+    var t = cands.filter(function(o){ return o.segRole === r.segRole; })[0] || cands[0];
+    if (t) { merge(cp(t), r); drop.add(r); rename[r.name] = t.name; return; }
+    var c = cp(r); c.zone = P;
+    if (c.segRole && c.segRole !== 'Sales Rep') { c.segFrom = null; c.segTo = null; }   // not a ZM period of the parent
+  });
+  var reps2 = src.filter(function(r){ return !drop.has(r); }).map(function(r){ return copies.get(r) || r; });
+  var zones2 = (zonesRaw || []).filter(function(z){ return !(isNew[z.zone] && parentOf[z.zone]); }).map(function(z){
+    if (isNew[z.zone]) {   // no parent: no ZM incentive this quarter
+      var c = Object.assign({}, z);
+      ['monthlyTarget', 'yearlyTarget', 'weeklyTarget', 'dailyTarget', 'fy26MonthlyTarget', 'fy26YearlyTarget', 'fy26WeeklyTarget', 'fy27MonthlyTarget', 'fy27YearlyTarget', 'fy27WeeklyTarget'].forEach(function(k){ c[k] = 0; });
+      return c;
+    }
+    var isParent = Object.keys(parentOf).some(function(k){ return parentOf[k] === z.zone; });
+    if (!isParent) return z;
+    var c2 = Object.assign({}, z), to = day(z.liveTo);
+    if (to !== null && to < Q.q1) c2.liveTo = new Date(Q.q1 * 86400000).toISOString().slice(0, 10);   // the whole quarter
+    return c2;
+  });
+  var rows2 = (allDrillRows || []).map(function(row){
+    var P = isNew[row._zone] ? parentOf[row._zone] : null;
+    if (!P) return row;
+    var c = Object.assign({}, row); c._zone = P; if (c._dn && rename[c._dn]) c._dn = rename[c._dn];
+    return c;
+  });
+  var keep = { ro:repsRawOriginal, z:zonesRaw, d:allDrillRows, zr:window._zoneRegionMap, za:_zoneAgg, zk:_zoneAggKey, zf:_zoneAggRowsRef };
+  _incZoneFold.active = true;
+  try {
+    repsRawOriginal = reps2; zonesRaw = zones2; allDrillRows = rows2;
+    rebuildZoneRegionMap(); computeFilteredRepsRaw(); buildZoneAggregates();
+    return fn();
+  } finally {
+    repsRawOriginal = keep.ro; zonesRaw = keep.z; allDrillRows = keep.d;
+    window._zoneRegionMap = keep.zr; _zoneAgg = keep.za; _zoneAggKey = keep.zk; _zoneAggRowsRef = keep.zf;
+    computeFilteredRepsRaw();
+    _incZoneFold.active = false;
   }
 }
 // Before the Calculation / Summary tabs draw: know whether the quarter is locked, and load its frozen copy if so.
@@ -8259,7 +8365,9 @@ function _incCaptureQuarter(months){
   }
   return cap || [];
 }
-function _incBuildRun(q, held){
+// The payout run, with a zone created inside the quarter counted in its parent zone (see _incZoneFold)
+function _incBuildRun(q, held){ return _incZoneFold(q.months, function(){ return _incBuildRun0(q, held); }); }
+function _incBuildRun0(q, held){
   var cap = _incCaptureQuarter(q.months);
   var reps = cap.filter(function(c){ return c.isRep && !c.isBranch && !_incIsZmSelf(c.name); });   // ZM's own rep row: not paid as a rep
   if (!reps.length) throw new Error('No sales reps found for ' + q.label);
