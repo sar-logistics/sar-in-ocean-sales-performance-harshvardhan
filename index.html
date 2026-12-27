@@ -493,7 +493,7 @@ var SAR_LOGO_URI = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJ0AAABqCAYAAA
 // existing browser caches instantly, even though MongoDB data itself
 // hasn't changed (so the meta-timestamp check alone wouldn't catch it).
 var AR_DEFAULT_GL = ['TPY Receivable','OVR Receivable','LEG Receivable','STN Receivable','DIP Receivable','CGN Receivable'];
-var CACHE_VERSION = 'ocean-v175';
+var CACHE_VERSION = 'ocean-v176';
 
 // ── Ocean Zone→Region map (from Ocean Mapping sheet) ─────────────────────────
 // Used by Regional Manager RLS to filter reps by region.
@@ -6224,6 +6224,8 @@ var INC_ZM_SELF = {
 };
 function _incIsZmSelf(name){
   var n = String(name || '').toLowerCase().trim();
+  // the ZM of a zone shown inside its parent this quarter (see _incZoneFold) isn't a ZM there: a sales rep of the parent
+  if (_incZoneFold.notZm && _incZoneFold.notZm[n]) return false;
   if (_incSegMgr()[n]) return true;
   return Object.keys(INC_ZM_SELF).some(function(z){ return INC_ZM_SELF[z].toLowerCase() === n; });
 }
@@ -6509,7 +6511,7 @@ function _incMergeQuarters(ms, qs){
   function ents(list, isRep){
     var by = {}, out = [];
     for (var qi = list.length - 1; qi >= 0; qi--) list[qi].forEach(function(e){
-      if (by[e.name]) return;
+      if (by[e.name]) { if (e.notZm) by[e.name].notZm = true; return; }
       var o = Object.assign({}, e, { gp:blank(), tgt:blank(), coreGp:blank(), rm:blankRm(), units:newUnits(blank), noTarget:true,
                                      drillCells:[e.drillCells ? e.drillCells[0] : null].concat(new Array(nTot).fill(null)) });
       delete o._calc; by[e.name] = o; out.push(o);
@@ -6804,13 +6806,16 @@ function _incentivePageInner(foldQ, pre, folded){
     if (sn) { bump(byZone[sn] || (byZone[sn] = newAgg()), ci, g, isCore, why, row); zmSegBy[sn].gp[ci] += g; }
   });
   reps.forEach(function(r){ withAgg(r, byRep[r.name]); });
+  // a folded zone's ZM is a sales rep of the parent this quarter (see _incZoneFold): remembered on the row, as step 2
+  // and the quarters put side by side run outside the fold
+  if (_incZoneFold.notZm) reps.forEach(function(r){ if (_incZoneFold.notZm[String(r.name || '').toLowerCase().trim()]) r.notZm = true; });
   return { reps:reps, zones:cap.filter(function(c){ return c.isZone; }).concat(zmSegs), byZone:byZone, heads:heads, groups:groups, nCols:nCols };
   })();
   if (typeof B === 'string' || window._incCollect) return B;
   // Step 2: the calculation and the table
   var reps = B.reps, byZone = B.byZone, heads = B.heads, groups = B.groups; nCols = B.nCols;
   // A zonal manager's own sales-rep row is left out (INC_ZM_SELF): paid only as ZM; the zone's GP still includes it
-  reps = reps.filter(function(r){ return !_incIsZmSelf(r.name); });
+  reps = reps.filter(function(r){ return r.notZm || !_incIsZmSelf(r.name); });
 
   function pct(gp, tgt){ return tgt > 0 ? Math.round(gp / tgt * 100) : null; }
   function fee(gp){ return Math.max(0, gp) * INC_MGMT_FEE_PCT; }
@@ -7363,7 +7368,9 @@ function _incZoneFold(months, fn, display){
     return c;
   });
   var keep = { ro:repsRawOriginal, z:zonesRaw, d:allDrillRows, zr:window._zoneRegionMap, za:_zoneAgg, zk:_zoneAggKey, zf:_zoneAggRowsRef };
-  _incZoneFold.active = true;
+  var notZm = {};   // the folded zones' ZMs (INC_ZM_SELF), sales reps of the parent this quarter
+  Object.keys(parentOf).forEach(function(z){ if (parentOf[z] && INC_ZM_SELF[z]) notZm[INC_ZM_SELF[z].toLowerCase().trim()] = true; });
+  _incZoneFold.active = true; _incZoneFold.notZm = notZm;
   try {
     repsRawOriginal = reps2; zonesRaw = zones2; allDrillRows = rows2;
     rebuildZoneRegionMap(); computeFilteredRepsRaw(); buildZoneAggregates();
@@ -7372,7 +7379,7 @@ function _incZoneFold(months, fn, display){
     repsRawOriginal = keep.ro; zonesRaw = keep.z; allDrillRows = keep.d;
     window._zoneRegionMap = keep.zr; _zoneAgg = keep.za; _zoneAggKey = keep.zk; _zoneAggRowsRef = keep.zf;
     computeFilteredRepsRaw();
-    _incZoneFold.active = false;
+    _incZoneFold.active = false; _incZoneFold.notZm = null;
   }
 }
 // Before the Calculation / Summary tabs draw: know whether the quarter is locked, and load its frozen copy if so.
