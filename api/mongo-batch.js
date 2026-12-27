@@ -3376,9 +3376,10 @@ module.exports = async function handler(req, res) {
       for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
         const a = all[i], b = all[j];
         if (lo(a) > hi(b) || lo(b) > hi(a) || a.row._fy !== b.row._fy) continue;
-        if (a.key !== b.key && a.role === "Zonal Manager" && b.role === "Zonal Manager" && a.zone === b.zone)
+        // the same person under two Sales Rep Names (e.g. "Shivangi Mehta" and "Shivangi Mehta - INZ14 NOM") isn't a clash
+        if (a.key !== b.key && nm(a) !== nm(b) && a.role === "Zonal Manager" && b.role === "Zonal Manager" && a.zone === b.zone)
           problems.push("Zone " + a.zone + " has two zonal managers at the same time: " + nm(a) + " and " + nm(b));
-        if (a.key === b.key && a.split) problems.push(nm(a) + ": two periods overlap (" + a.zone + " / " + b.zone + ")");
+        if (a.key === b.key && a.split && !(a.zone === b.zone && a.role === b.role)) problems.push(nm(a) + ": two periods overlap (" + a.zone + " / " + b.zone + ")");
       }
       return res.status(200).json({ success: true, source: await _oceanMappingColl(db), rows: rows.length, columns: cols, roles, problems, periods });
     }
