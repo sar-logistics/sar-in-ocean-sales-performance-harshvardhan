@@ -493,7 +493,7 @@ var SAR_LOGO_URI = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJ0AAABqCAYAAA
 // existing browser caches instantly, even though MongoDB data itself
 // hasn't changed (so the meta-timestamp check alone wouldn't catch it).
 var AR_DEFAULT_GL = ['TPY Receivable','OVR Receivable','LEG Receivable','STN Receivable','DIP Receivable','CGN Receivable'];
-var CACHE_VERSION = 'ocean-v176';
+var CACHE_VERSION = 'ocean-v177';
 
 // ── Ocean Zone→Region map (from Ocean Mapping sheet) ─────────────────────────
 // Used by Regional Manager RLS to filter reps by region.
@@ -6304,7 +6304,7 @@ function _incRmReason(row){
   return null;
 }
 // Cross Sales parts paid per unit (user 27-Nov-2026; demo first, main page and payout runs since). Key = part key in calc():
-// 'cross' = Cross Sales - Air (chargeable kgs, ₹1 per kg), 'tank' = Cross Sales - Tank (TEUs, ₹2,500 per TEU).
+// 'cross' = Cross Sales - Air (chargeable kgs, ₹1 per kg), 'tank' = Cross Sales - Tank (TEUs, ₹4,500 per TEU; ₹2,500 until 27-Dec-2026).
 // Both: eligible at INC_UNIT_MIN_ACHV% (that part's GP ÷ GP Target), sales reps and zonal managers alike. Then the
 // same deductions as Core taken in units (FL not done, O/S, paid late; each job once), no management fees and no
 // surplus. Incentive = ₹per × Final units after Deductions. Other LOBs (GENERAL) are in no part and earn nothing.
@@ -6313,7 +6313,8 @@ var INC_UNIT_MIN_ACHV = 50;
 var INC_UNIT_PARTS = {
   cross: { label:'Cross Sales - Air', short:'Air', lobs:'Air Export + Air Import', re:/^AIR\b/, unit:'kg', units:'kgs', qtyLabel:'Air chargeable kgs', per:1,
            qty:function(r){ var v = parseFloat(r && r.chargeableWeight); return isFinite(v) && v > 0 ? v : 0; } },
-  tank:  { label:'Cross Sales - Tank', short:'Tank', lobs:'ISO Tank Export + ISO Tank Import', re:/^ISO\s*TANK/, unit:'TEU', units:'TEUs', qtyLabel:'Tank TEUs', per:2500,
+  tank:  { label:'Cross Sales - Tank', short:'Tank', lobs:'ISO Tank Export + ISO Tank Import', re:/^ISO\s*TANK/, unit:'TEU', units:'TEUs', qtyLabel:'Tank TEUs', per:4500,   // ₹4,500 per tank (TEU), all quarters (user, 27-Dec-2026; was ₹2,500)
+          
            qty:function(r){ var v = parseFloat(r && (r.t != null ? r.t : r.teu)); return isFinite(v) && v > 0 ? v : 0; } }
 };
 function _incUnitOn(){ return true; }

@@ -770,12 +770,15 @@ async function incentiveRedoRuns(db, fromQuarter, why) {
 // from the earliest such quarter on (user, 25-Dec-2026: the bar is 75% of GP Target always, for every quarter). Runs
 // from before the surplus rule (no surplusBar) are left alone. Called by the nightly job; only this environment's runs.
 async function incentiveRedoIfRulesChanged(db) {
-  const cur = JSON.stringify(require("./_incentive_engine").currentRules().surplusBar || null);
+  const R = require("./_incentive_engine").currentRules();
+  const cur = JSON.stringify(R.surplusBar || null), per = R.unitPer || {};
   const envQ = lockEnv() === "production" ? "production" : { $ne: "production" };
   const runs = await db.collection(RUNS).find({ superseded: { $ne: true }, env: envQ }, { projection: { quarter: 1, rules: 1 } }).toArray();
-  const old = runs.filter((r) => r.rules && r.rules.surplusBar && JSON.stringify(r.rules.surplusBar) !== cur).map((r) => r.quarter).sort();
+  // also a unit rate (₹ per kg / per tank TEU) that differs (user, 27-Dec-2026: tank ₹2,500 → ₹4,500)
+  const unitOld = (r) => { const U = r.rules && r.rules.unitParts; return !!U && Object.keys(per).some((k) => U[k] && per[k] != null && U[k].per !== per[k]); };
+  const old = runs.filter((r) => r.rules && ((r.rules.surplusBar && JSON.stringify(r.rules.surplusBar) !== cur) || unitOld(r))).map((r) => r.quarter).sort();
   if (!old.length) return null;
-  return { quarters: Array.from(new Set(old)), redo: await incentiveRedoRuns(db, old[0], "Bar rule changed to " + cur) };
+  return { quarters: Array.from(new Set(old)), redo: await incentiveRedoRuns(db, old[0], "Pay rules changed (bar " + cur + ", per unit " + JSON.stringify(per) + ")") };
 }
 
 module.exports = { incentiveRedoIfRulesChanged, incentiveOutstanding, incentiveHeld, incentiveRunSave, incentiveRuns, incentiveRun, incentiveShipment, incentiveRunDelete, incentiveAccess, incentiveAccessSave,

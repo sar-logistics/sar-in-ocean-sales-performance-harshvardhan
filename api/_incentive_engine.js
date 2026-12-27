@@ -91,7 +91,8 @@ function buildRunFromFrozen(st, parts, held) {
 // spotted and redone (user, 25-Dec-2026: bar 75% always)
 function currentRules() {
   const ctx = engine();
-  return { surplusBar: vm.runInContext("_incSurplusOn() ? JSON.parse(JSON.stringify(INC_SURPLUS_BAR)) : null", ctx) };
+  return { surplusBar: vm.runInContext("_incSurplusOn() ? JSON.parse(JSON.stringify(INC_SURPLUS_BAR)) : null", ctx),
+    unitPer: vm.runInContext("_incUnitOn() ? { cross:INC_UNIT_PARTS.cross.per, tank:INC_UNIT_PARTS.tank.per } : null", ctx) };
 }
 
 module.exports = { buildRunFromFrozen, currentRules };
