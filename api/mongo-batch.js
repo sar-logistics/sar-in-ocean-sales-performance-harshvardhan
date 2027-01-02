@@ -6,7 +6,7 @@
 const { MongoClient } = require("mongodb");
 const { arPush, arGet, arBucketsGet, arBucketsSave, arDetail } = require("./_ar");
 const { incentiveOutstanding, incentiveHeld, incentiveRunSave, incentiveRuns, incentiveRun, incentiveShipment, incentiveRunDelete, incentiveAccess, incentiveAccessSave,
-  incentiveLock, incentiveLockState, incentiveDueQuarters, incentiveHeldShips, incentiveSnapshotFreeze, incentiveSnapshotPart, incentiveSnapshotDelete, incentiveSnapshotAdopt, incentiveSnapshotIntFix, incentiveRunRestore, incentiveRunFromSnapshot, incentiveTargets, incentiveTargetSave, incentiveRedoIfRulesChanged } = require("./_incentive");
+  incentiveLock, incentiveLockState, incentiveDueQuarters, incentiveHeldShips, incentiveSnapshotFreeze, incentiveSnapshotPart, incentiveSnapshotDelete, incentiveSnapshotAdopt, incentiveSnapshotIntFix, incentiveSnapshotRecredit, incentiveRunRestore, incentiveRunFromSnapshot, incentiveTargets, incentiveTargetSave, incentiveRedoIfRulesChanged } = require("./_incentive");
 
 const MONGO_URI = process.env.MONGO_URI;
 const DB_NAME   = "sar-in-air-sales";  // Option B: same DB as Air, Ocean dashboard filters differently
@@ -3177,6 +3177,18 @@ module.exports = async function handler(req, res) {
     if (action === "incentiveSnapshotAdopt") { const r = await incentiveSnapshotAdopt(db, req.body || {}); return res.status(r.status).json(r.json); }
     if (action === "incentiveRunRestore") { const r = await incentiveRunRestore(db, req.body || {}); return res.status(r.status).json(r.json); }
     if (action === "incentiveSnapshotIntFix") { const r = await incentiveSnapshotIntFix(db, req.body || {}); return res.status(r.status).json(r.json); }
+    if (action === "incentiveSnapshotRecredit") {
+      if (req.method !== "POST") return res.status(405).json({ success: false, error: "POST only" });
+      const r = await incentiveSnapshotRecredit(db, req.body || {}, async () => {
+        const sales = await getSalesAggregate(db, true);   // today's mapping, fresh
+        const salesData = { months: sales.months, zones: sales.zones, pushedAt: sales.pushedAt || null,
+          repsRaw: (sales.repsRaw || []).map((x) => { const c = { ...x }; delete c.weekData; return c; }) };
+        drillRowsCache = null; drillRowsCacheTime = 0;
+        await getDrillRows(db, "Grand Total", "Shipments", "FY Total");
+        return { salesData, allRows: (drillRowsCache && drillRowsCache.allRows) || [] };
+      });
+      return res.status(r.status).json(r.json);
+    }
     if (action === "incentiveLockCheck") {
       // Run by the Vercel cron (vercel.json) every night, and safe to call any time: it only freezes quarters whose
       // lock moment has passed and that aren't frozen yet, with the data exactly as it is right now.

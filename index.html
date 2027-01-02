@@ -7742,7 +7742,19 @@ function incDemoPage(){
    the payout of a quarter already paid out. */
 var incTargets = null, incTargetsLoading = false, incTargetsErr = '';
 var INC_FY_MON = ['Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec','Jan','Feb','Mar'];
-function _incTargetsSet(list){ var m = {}; (list || []).forEach(function(d){ if (d && d.fy && d.kind && d.name) m[d.fy + '|' + d.kind + '|' + d.name] = d; }); incTargets = m; }
+function _incTargetsSet(list){
+  var m = {}, bare = {};
+  (list || []).forEach(function(d){
+    if (!d || !d.fy || !d.kind || !d.name) return;
+    m[d.fy + '|' + d.kind + '|' + d.name] = d;
+    if (d.kind === 'rep') { var k = d.fy + '|' + _incBareRep(d.name); (bare[k] = bare[k] || []).push(d); }
+  });
+  incTargets = m; incTargetsBare = bare;
+}
+// A rep's name without the "| zone" part: a target saved under "Shrutika Satej Gandhi | INZ14" still applies after the
+// mapping renamed her "Shrutika Satej Gandhi" (user, 2-Jan-2027), when only one saved rep target has that name
+var incTargetsBare = {};
+function _incBareRep(n){ return String(n || '').replace(/\s*\|.*$/, '').trim().toLowerCase(); }
 function _incTargetsLoad(force){
   if (incTargetsLoading || (incTargets && !force)) return;
   incTargetsLoading = true;
@@ -7755,7 +7767,7 @@ function _incTargetsLoad(force){
 function _incFyMonths(fy){ var y = 2000 + parseInt(String(fy).slice(2), 10); return INC_FY_MON.map(function(m, i){ return m + '-' + String(i < 9 ? y - 1 : y).slice(-2); }); }
 // The Incentive target of one rep / zone for one FY quarter (INR), or null = use the Sales Performance target
 function _incTargetFor(kind, name, fy, q){
-  var d = incTargets && incTargets[fy + '|' + kind + '|' + name]; if (!d) return null;
+  var d = _incTgtDoc(fy, kind, name); if (!d) return null;
   if (d.mAll != null) return Number(d.mAll) * 3;
   if (d.qAll != null) return Number(d.qAll);
   if (d.year != null) return Number(d.year) / 4;
@@ -7793,8 +7805,14 @@ function _incTgtShow(inr){
   var v = state.currency === 'USD' ? inr / state.rate : inr;
   return (Math.round(v * 100) / 100).toLocaleString('en-IN', { maximumFractionDigits:2 });
 }
+// The saved Incentive target document of one rep / zone (same name rules as _incTargetFor)
+function _incTgtDoc(fy, kind, name){
+  var d = incTargets && incTargets[fy + '|' + kind + '|' + name];
+  if (!d && incTargets && kind === 'rep') { var B = incTargetsBare[fy + '|' + _incBareRep(name)]; if (B && B.length === 1) d = B[0]; }
+  return d || null;
+}
 function _incTgtSaved(kind, name, field){
-  var S = _incTgtState(), d = incTargets && incTargets[S.fy + '|' + kind + '|' + name]; if (!d) return null;
+  var S = _incTgtState(), d = _incTgtDoc(S.fy, kind, name); if (!d) return null;
   var v = field === 'year' ? d.year : field === 'quarter' ? d.qAll : field === 'month' ? d.mAll : null;
   return v == null ? null : Number(v);
 }
@@ -7910,7 +7928,7 @@ function incTargetsPage(){
       + 'style="width:100%;box-sizing:border-box;text-align:right;font-family:\'DM Mono\',monospace;font-size:12.5px;font-weight:700;color:'+INK+';border:1px solid #D8E1F0;border-radius:8px;padding:7px 10px;'+(dr ? 'background:#FFF6DB;' : '')+'"></td>';
   }
   function warn(e){
-    var d = incTargets[S.fy + '|' + e.kind + '|' + e.name]; if (!d) return '';
+    var d = _incTgtDoc(S.fy, e.kind, e.name); if (!d) return '';
     var y = [d.mAll != null ? Number(d.mAll) * 12 : null, d.qAll != null ? Number(d.qAll) * 4 : null, d.year != null ? Number(d.year) : null].filter(function(x){ return x !== null; });
     if (y.length < 2 || Math.max.apply(null, y) - Math.min.apply(null, y) <= 1) return '';
     var t = 'These don\'t match: ' + [d.mAll != null ? 'monthly × 12 = ' + fmtCur(d.mAll * 12) : '', d.qAll != null ? 'quarterly × 4 = ' + fmtCur(d.qAll * 4) : '', d.year != null ? 'yearly = ' + fmtCur(d.year) : ''].filter(Boolean).join(', ') + '. The incentive uses monthly, then quarterly, then yearly.';

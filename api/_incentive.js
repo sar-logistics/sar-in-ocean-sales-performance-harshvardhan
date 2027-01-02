@@ -611,6 +611,55 @@ async function incentiveSnapshotIntFix(db, body) {
   const redo = await incentiveRedoRuns(db, quarter, "INT / ASC Receivable rule applied to the frozen AR data");
   return { status: 200, json: { success: true, quarter, intFix: fix, redo } };
 }
+// POST action=incentiveSnapshotRecredit { quarter, by, dryRun?, undo? } → staging only, Admin only (user, 2-Jan-2027):
+// the quarter's frozen jobs are credited with TODAY's mapping (rep, zone), keeping every frozen value and the frozen
+// AR data; the Sales Performance numbers of the quarter are rebuilt from those jobs (api/_inc_recredit.js), and the
+// quarter's payout runs are redone. The old frozen copy is kept: undo:true goes back to it. loadLive() = today's data.
+async function incentiveSnapshotRecredit(db, body, loadLive) {
+  if (lockEnv() === "production") return { status: 403, json: { success: false, error: "Staging only" } };
+  if (!(await _isAdmin(db, _em(body && body.by)))) return { status: 403, json: { success: false, error: "Admins only" } };
+  const quarter = String((body && body.quarter) || "");
+  if (!qOk(quarter)) return { status: 400, json: { success: false, error: "quarter like FY27-Q1 required" } };
+  const meta = await db.collection(SNAPS).findOne({ _id: "preview|" + quarter });
+  if (!meta) return { status: 404, json: { success: false, error: quarter + " isn't frozen on staging" } };
+  const P = db.collection(SNAP_PARTS);
+  if (body.undo) {
+    const R = meta.recredit;
+    if (!R || !R.from) return { status: 409, json: { success: false, error: "Nothing to undo" } };
+    const old = await P.countDocuments({ snapId: R.from });
+    if (old !== 2 + (R.fromRowParts || 0)) return { status: 409, json: { success: false, error: "The earlier frozen copy is incomplete" } };
+    await db.collection(SNAPS).updateOne({ _id: meta._id }, { $set: { snapId: R.from, rowParts: R.fromRowParts, counts: R.fromCounts }, $unset: { recredit: "" }, $push: { recreditUndone: Object.assign({}, R, { undoneAt: new Date(), undoneBy: _em(body.by) }) } });
+    const redo = await incentiveRedoRuns(db, quarter, "Re-credit with today's mapping undone");
+    return { status: 200, json: { success: true, quarter, undone: true, snapId: R.from, redo } };
+  }
+  const part = async (kind, i) => { const d = await P.findOne({ snapId: meta.snapId, kind, i: i || 0 }); if (!d) throw new Error("Missing frozen part " + kind + " " + (i || 0)); return d.data; };
+  const sales = await part("sales"), ar = await part("ar");
+  let rows = [];
+  for (let i = 0; i < (meta.rowParts || 0); i++) rows = rows.concat(await part("rows", i));
+  const live = await loadLive();
+  const X = require("./_inc_recredit");
+  const rc = X.recreditRows(rows, live.allRows);
+  const newSales = X.rebuildSales(live.salesData, sales, rc.rows, meta.months);
+  const changes = Object.keys(rc.changes).map((k) => ({ move: k, jobs: rc.changes[k].jobs, gp: Math.round(rc.changes[k].gp) })).sort((a, b) => Math.abs(b.gp) - Math.abs(a.gp));
+  const summary = { quarter, frozenAt: meta.frozenAt, jobs: rows.length, changed: rc.changed, keptAsFrozen: rc.kept, changes: changes.slice(0, 60),
+    targetsFrom: newSales.recreditTargetsFrom || {}, reps: newSales.repsRaw.length };
+  if (body.dryRun) return { status: 200, json: Object.assign({ success: true, dryRun: true }, summary) };
+  if (!rc.changed) return { status: 409, json: Object.assign({ success: false, error: "Nothing to re-credit: today's mapping gives every job the same rep" }, summary) };
+  delete newSales.recreditTargetsFrom;
+  const snapId = "preview|" + quarter + "|" + Date.now() + "-recredit";
+  const parts = [{ _id: snapId + ":sales", snapId, kind: "sales", i: 0, data: newSales }, { _id: snapId + ":ar", snapId, kind: "ar", i: 0, data: ar }];
+  for (let i = 0, n = 0; i < rc.rows.length; i += SNAP_ROWS_PER_PART, n++) parts.push({ _id: snapId + ":rows:" + n, snapId, kind: "rows", i: n, data: rc.rows.slice(i, i + SNAP_ROWS_PER_PART) });
+  try { for (const p of parts) await P.insertOne(p); }
+  catch (e) { await P.deleteMany({ snapId }); throw e; }
+  const rowParts = parts.filter((p) => p.kind === "rows").length;
+  const counts = Object.assign({}, meta.counts, { reps: newSales.repsRaw.length });
+  const recredit = { at: new Date(), by: _em(body.by), from: meta.recredit ? meta.recredit.from : meta.snapId,
+    fromRowParts: meta.recredit ? meta.recredit.fromRowParts : meta.rowParts, fromCounts: meta.recredit ? meta.recredit.fromCounts : meta.counts,
+    mappingAt: live.salesData.pushedAt || null, changed: rc.changed, changes: changes.slice(0, 60) };
+  await db.collection(SNAPS).updateOne({ _id: meta._id }, { $set: { snapId, rowParts, counts, recredit } });
+  const redo = await incentiveRedoRuns(db, quarter, "Frozen jobs re-credited with today's mapping");
+  return { status: 200, json: Object.assign({ success: true, snapId, redo }, summary) };
+}
 // POST action=incentiveRunRestore { runId, by } → staging only, Admin only: undoes a staging redo that wrongly marked a
 // production run superseded (only if production has no other active run for that frozen quarter).
 async function incentiveRunRestore(db, body) {
@@ -782,4 +831,4 @@ async function incentiveRedoIfRulesChanged(db) {
 }
 
 module.exports = { incentiveRedoIfRulesChanged, incentiveOutstanding, incentiveHeld, incentiveRunSave, incentiveRuns, incentiveRun, incentiveShipment, incentiveRunDelete, incentiveAccess, incentiveAccessSave,
-  incentiveLock, incentiveLockState, incentiveDueQuarters, incentiveHeldShips, incentiveSnapshotFreeze, incentiveSnapshotPart, incentiveSnapshotDelete, incentiveSnapshotAdopt, incentiveSnapshotIntFix, incentiveRunRestore, incentiveRunFromSnapshot, incentiveTargets, incentiveTargetSave, incentiveRedoRuns, INC_LOCK };
+  incentiveLock, incentiveLockState, incentiveDueQuarters, incentiveHeldShips, incentiveSnapshotFreeze, incentiveSnapshotPart, incentiveSnapshotDelete, incentiveSnapshotAdopt, incentiveSnapshotIntFix, incentiveSnapshotRecredit, incentiveRunRestore, incentiveRunFromSnapshot, incentiveTargets, incentiveTargetSave, incentiveRedoRuns, INC_LOCK };
